@@ -1271,7 +1271,7 @@ static std::vector<cv::Point3d> tgtvector(Cam_data& cam,
     std::vector<cv::Point3d> exportdata;
     exportdata.reserve(camPoints.size());
     for (const auto& pt : camPoints) {
-        cv::Mat X_cam = (cv::Mat_<double>(3,1) << pt.x, pt.y, pt.z);
+        cv::Mat X_cam = cv::Mat(cv::Matx31d(pt.x, pt.y, pt.z));
         cv::Mat worldPt = R.t() * (X_cam - cam.tvec);
         exportdata.push_back(cv::Point3d(worldPt));
     }

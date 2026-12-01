@@ -65,8 +65,8 @@ public:
 
        // データ
        cv::Mat im_ori, im_undistorted, im_ref, im_ref_undistorted, im_track;
-       cv::Mat rvec = (cv::Mat_<double>(3,1) << 0,0,0);
-       cv::Mat tvec = (cv::Mat_<double>(3,1) << 0,0,0);
+       cv::Mat rvec = cv::Mat(cv::Matx31d(0, 0, 0));   // OpenCV 5.1 でカンマ初期化子（Mat_ << ...）が廃止されたため Matx で作る
+       cv::Mat tvec = cv::Mat(cv::Matx31d(0, 0, 0));
        cv::Mat cam_mat, new_cam_mat;
         cv::Mat dist_coefs;
         cv::Mat transmat;
