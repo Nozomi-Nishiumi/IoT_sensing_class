@@ -1,0 +1,47 @@
+{
+  // ビルドと実行（⌘⇧B / Ctrl+Shift+B で「run」が動く）
+  //
+  // エディタで開いているファイルのフォルダ（例: day1_setup_check）を 1 つのプログラムとしてビルドする。
+  // そのフォルダの .cpp と common_functions/*.cpp をまとめてコンパイルし、フォルダ内の build/ に実行ファイルを作る。
+  // 実行するときの作業フォルダも、そのフォルダになる（../common_data で共通のデータを読める）。
+  //
+  // Mac と Windows で中身を書き分けている（"osx" / "windows"）。OpenCV 5（Homebrew / MSYS2 の現行版）を前提にする。
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "osx": {
+        "command": "if [ ! -f \"${fileDirname}/main.cpp\" ]; then echo '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1; fi; mkdir -p \"${fileDirname}/build\" && clang++ \"${fileDirname}\"/*.cpp common_functions/*.cpp -std=c++17 -g -O0 -DGL_SILENCE_DEPRECATION -Icommon_functions -I. -I/opt/homebrew/opt/opencv/include/opencv5 -I/opt/X11/include -L/opt/homebrew/opt/opencv/lib -L/opt/X11/lib -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio -lopencv_highgui -lopencv_geometry -lopencv_calib -lopencv_features -lopencv_objdetect -framework OpenGL -framework GLUT -o \"${fileDirname}/build/app\""
+      },
+      "windows": {
+        "command": "if (!(Test-Path '${fileDirname}/main.cpp')) { Write-Output '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1 }; New-Item -ItemType Directory -Force -Path '${fileDirname}/build' | Out-Null; C:/msys64/mingw64/bin/g++.exe -std=c++17 -g -O0 -IC:/msys64/mingw64/include -IC:/msys64/mingw64/include/opencv5 -I./common_functions -I. '${fileDirname}/*.cpp' common_functions/*.cpp -LC:/msys64/mingw64/lib -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio -lopencv_highgui -lopencv_geometry -lopencv_calib -lopencv_features -lopencv_objdetect -lglew32 -lfreeglut -lopengl32 -lglu32 -mconsole -o '${fileDirname}/build/app.exe'",
+        "options": {
+          "shell": { "executable": "powershell.exe" },
+          "env": { "PATH": "C:/msys64/mingw64/bin;${env:PATH}" }
+        }
+      },
+      "group": "build",
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "run",
+      "type": "shell",
+      "dependsOn": "build",
+      "osx": {
+        "command": "\"${fileDirname}/build/app\"",
+        "options": { "cwd": "${fileDirname}" }
+      },
+      "windows": {
+        "command": "& '${fileDirname}/build/app.exe'",
+        "options": {
+          "cwd": "${fileDirname}",
+          "shell": { "executable": "powershell.exe" },
+          "env": { "PATH": "C:/msys64/mingw64/bin;${env:PATH}" }
+        }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    }
+  ]
+}

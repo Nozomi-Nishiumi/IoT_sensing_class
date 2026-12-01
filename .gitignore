@@ -1,0 +1,6 @@
+# build artifacts (regenerable)
+build/
+*.exe
+# macOS / Windows / editor
+.DS_Store
+Thumbs.db

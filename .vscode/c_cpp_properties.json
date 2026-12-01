@@ -1,0 +1,35 @@
+{
+  // 入力補完（IntelliSense）の設定。構成名 "Mac" / "Win32" は、VS Code が OS に合わせて自動で選ぶ。
+  "configurations": [
+    {
+      "name": "Mac",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "${workspaceFolder}/common_functions",
+        "/opt/homebrew/opt/opencv/include/opencv5",
+        "/opt/X11/include"
+      ],
+      "defines": ["GL_SILENCE_DEPRECATION"],
+      "compilerPath": "/usr/bin/clang++",
+      "cStandard": "c17",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "macos-clang-arm64"
+    },
+    {
+      "name": "Win32",
+      "includePath": [
+        "${workspaceFolder}/**",
+        "${workspaceFolder}/common_functions",
+        "C:/msys64/mingw64/include",
+        "C:/msys64/mingw64/include/opencv5",
+        "C:/msys64/mingw64/include/GL"
+      ],
+      "defines": ["_DEBUG", "UNICODE", "_UNICODE"],
+      "compilerPath": "C:/msys64/mingw64/bin/g++.exe",
+      "cStandard": "c17",
+      "cppStandard": "c++17",
+      "intelliSenseMode": "windows-gcc-x64"
+    }
+  ],
+  "version": 4
+}

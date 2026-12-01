@@ -1,0 +1,47 @@
+# IoT_sensing_class
+
+講義「IoT・画像計測」の演習用プロジェクトです。C++ と OpenCV を使って、カメラの映像から対象の位置を計測します。
+
+## 開発環境の構築
+
+構築手順は、次のページにまとめています（Mac・Windows 共通）。
+
+- 開発環境の構築手順：https://nozomi-nishiumi.github.io/lab-research-docs/setup-iot-sensing-class.html
+
+対象は Mac（Apple シリコン搭載機）と Windows 10 / 11 です。OpenCV 5（Homebrew・MSYS2 の現行版）を前提にしています。
+
+## 授業ごとのプログラムの受け取り
+
+演習のプログラムは、授業の日ごとにこのリポジトリへ追加します。授業の最初に、次のどちらかで最新の状態にしてください。
+
+- VS Code の「ソース管理」ビューで「プル」を実行する
+- ターミナルでこのフォルダに移動し、`git pull` を実行する
+
+追加されるのは新しいフォルダ（`day2_…` など）だけです。前の日のフォルダは変更しないので、自分で書き換えた内容が消えることはありません。
+
+## 使い方
+
+1. VS Code で、このフォルダ（`IoT_sensing_class`）を開きます。
+2. 実行したい演習のフォルダの `main.cpp` を開きます（1 日目は `day1_setup_check/main.cpp`）。
+3. ⌘ + Shift + B（Mac）または Ctrl + Shift + B（Windows）を押すと、そのフォルダのプログラムがビルドされて実行されます。
+
+## フォルダ構成
+
+| フォルダ | 内容 |
+|---|---|
+| `day1_setup_check/` | 1 日目：開発環境の動作確認（3D 表示・OpenCV・カメラ） |
+| `common_functions/` | すべての演習で使う共通の関数（画像処理・3D 表示など） |
+| `common_data/` | 3D モデル・マーカーなどの共通のデータ |
+| `.vscode/` | ビルド・実行・デバッグの設定（Mac と Windows で書き分けている） |
+
+各演習のフォルダの中の `build/` には、ビルドした実行ファイルが作られます（リポジトリには含めません）。
+
+## 注意
+
+- このフォルダは、iCloud Drive・Google Drive・OneDrive などのクラウド同期フォルダに置かないでください。同期によって編集した内容が失われることがあります。
+- `common_functions/` と `common_data/` の中のファイルは書き換えないでください（授業で更新することがあり、書き換えると受け取りのときに衝突します）。
+- OpenCV の読み込みには `common_functions/opencv_all.hpp` を使います（OpenCV 4 と 5 の違いを吸収するため）。
+
+## 由来
+
+配布環境 DXS_mac_vscode_distribution / DXS_win_vscode_distribution と、環境テスト用の DX_test_program_vscode_distribution（いずれも 2026 年版）をもとに、Mac と Windows の設定を 1 つにまとめ、OpenCV 5 に対応させたものです。
