@@ -20,12 +20,15 @@
       "includePath": [
         "${workspaceFolder}/**",
         "${workspaceFolder}/common_functions",
+        "C:/msys64/ucrt64/include",
+        "C:/msys64/ucrt64/include/opencv5",
+        "C:/msys64/ucrt64/include/GL",
         "C:/msys64/mingw64/include",
         "C:/msys64/mingw64/include/opencv5",
         "C:/msys64/mingw64/include/GL"
       ],
       "defines": ["_DEBUG", "UNICODE", "_UNICODE"],
-      "compilerPath": "C:/msys64/mingw64/bin/g++.exe",
+      "compilerPath": "C:/msys64/ucrt64/bin/g++.exe",
       "cStandard": "c17",
       "cppStandard": "c++17",
       "intelliSenseMode": "windows-gcc-x64"
