@@ -1,6 +1,8 @@
 # build artifacts (regenerable)
 build/
 *.exe
+# files the programs save while running (slider values, recorded CSV, camera photos)
+output/
 # macOS / Windows / editor
 .DS_Store
 Thumbs.db

@@ -22,7 +22,7 @@ public:
 
     // 上限値（HSVなら 180,255,255 など）
     void setMaxValues(int ch0_max_val_, int ch1_max_val_, int ch2_max_val_);
-    // N の上限値（デフォルト100）
+    // N の上限値（デフォルト100）。0 にすると、N のバーを出さない
     void setNMaxValue(int n_max_val_);
 
     // camID / roleName を与え、name を確定
@@ -44,8 +44,14 @@ private:
     // 内部実装
     std::string filename() const;   // "camID_role.yml"
     void saveToFile() const;        // 変更時に即保存（外部からは呼ばない）
-    static void onTrackbarChanged(int, void* userdata);
     void setupTrackbars();          // 引数なし。name をそのまま使う
+
+    // 調整用のパネル（1 本のバーに min と max の 2 つのつまみを置く。自前で描画し、マウスで操作する）
+    static void onMouse(int event, int x, int y, int flags, void* userdata);
+    bool handleMouse(int event, int x, int y, int flags); // 値が変わったら true
+    cv::Mat renderPanel() const;                          // パネルの画像を作る
+    int  dragRow = -1;     // ドラッグ中の行（0〜2: ch0〜ch2、3: N）。-1 はドラッグしていない
+    bool dragMax = false;  // ドラッグ中のつまみが max 側なら true
 
     int ch0_max_val = 180, ch1_max_val = 255, ch2_max_val = 255;
     int N_max_val = 100;

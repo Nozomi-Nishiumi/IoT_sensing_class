@@ -495,24 +495,133 @@ void Trackbar::saveToFile() const {
        << "N"      << N;
 }
 
-void Trackbar::onTrackbarChanged(int, void* userdata) {
+// ---- 調整用のパネル ----
+// OpenCV 標準のトラックバーは 1 本につき値が 1 つなので、範囲（min〜max）を 1 本で扱えるよう自前で描画する。
+//   ・バーの上の ▼ が max、下の ▲ が min。近いほうのつまみをドラッグして動かす。
+//   ・min が max より大きいときは、「0〜max」と「min〜上限」の 2 か所を選んだことになる（色相のように値が循環する場合に使う）。
+//     この扱いは colorRange() と同じ。
+namespace {
+const int PANEL_W   = 640;  // パネルの幅
+const int ROW_H     = 80;   // 1 行の高さ（ch0, ch1, ch2, N の 4 行）
+const int BAR_X0    = 64;   // バーの左端
+const int BAR_X1    = 600;  // バーの右端
+const int BAR_TOP   = 36;   // 行の上端からバーの上端まで
+const int BAR_BOTTOM= 46;   // 行の上端からバーの下端まで
+const int MARK      = 12;   // つまみ（三角形）の大きさ
+
+// 配色（暗い背景。値は B, G, R の順）
+const cv::Scalar COL_BG(32, 32, 32), COL_TRACK(84, 84, 84), COL_SELECT(40, 150, 245),
+                 COL_TEXT(228, 228, 228), COL_MIN(255, 180, 90), COL_MAX(110, 110, 255);
+
+int valueToX(int v, int limit) {
+    return BAR_X0 + cvRound((double)v * (BAR_X1 - BAR_X0) / std::max(limit, 1));
+}
+int xToValue(int x, int limit) {
+    int v = cvRound((double)(x - BAR_X0) * limit / (BAR_X1 - BAR_X0));
+    return std::clamp(v, 0, limit);
+}
+// 文字を描いて、右端の x を返す
+int drawText(cv::Mat& img, const std::string& text, int x, int y, const cv::Scalar& color, double scale = 0.5) {
+    cv::putText(img, text, cv::Point(x, y), cv::FONT_HERSHEY_SIMPLEX, scale, color, 1, cv::LINE_AA);
+    return x + cv::getTextSize(text, cv::FONT_HERSHEY_SIMPLEX, scale, 1, nullptr).width;
+}
+// 文字を、cx を中心にして描く（パネルからはみ出す場合は内側へ寄せる）
+void drawTextCentered(cv::Mat& img, const std::string& text, int cx, int y, const cv::Scalar& color) {
+    int w = cv::getTextSize(text, cv::FONT_HERSHEY_SIMPLEX, 0.5, 1, nullptr).width;
+    drawText(img, text, std::clamp(cx - w / 2, 4, img.cols - w - 4), y, color);
+}
+// 三角形のつまみ。down が true なら下向き（先端が tip）、false なら上向き
+void drawMarker(cv::Mat& img, cv::Point tip, bool down, const cv::Scalar& color) {
+    int dy = down ? -MARK : MARK;
+    std::vector<cv::Point> tri = { tip, cv::Point(tip.x - MARK * 2 / 3, tip.y + dy), cv::Point(tip.x + MARK * 2 / 3, tip.y + dy) };
+    cv::fillConvexPoly(img, tri, color, cv::LINE_AA);
+}
+} // namespace
+
+cv::Mat Trackbar::renderPanel() const {
+    const int rows = (N_max_val > 0) ? 4 : 3; // N の上限が 0 のときは、N のバーを出さない
+    cv::Mat img(ROW_H * rows, PANEL_W, CV_8UC3, COL_BG);
+    const int lo[3]  = { ch0_min, ch1_min, ch2_min };
+    const int hi[3]  = { ch0_max, ch1_max, ch2_max };
+    const int lim[3] = { ch0_max_val, ch1_max_val, ch2_max_val };
+
+    for (int r = 0; r < rows; r++) {
+        int y0 = r * ROW_H;
+        int limit = (r < 3) ? lim[r] : N_max_val;
+        cv::Rect track(BAR_X0, y0 + BAR_TOP, BAR_X1 - BAR_X0, BAR_BOTTOM - BAR_TOP);
+        cv::rectangle(img, track, COL_TRACK, cv::FILLED);
+        drawText(img, (r < 3) ? cv::format("ch%d", r) : "N", 10, y0 + BAR_BOTTOM, COL_TEXT);
+        drawText(img, "0", BAR_X0 - 14, y0 + BAR_BOTTOM, COL_TEXT, 0.4);
+        drawText(img, std::to_string(limit), BAR_X1 + 8, y0 + BAR_BOTTOM, COL_TEXT, 0.4);
+
+        if (r == 3) { // N：つまみは 1 つ
+            int xn = valueToX(N, limit);
+            cv::rectangle(img, cv::Point(BAR_X0, y0 + BAR_TOP), cv::Point(xn, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+            cv::circle(img, cv::Point(xn, y0 + (BAR_TOP + BAR_BOTTOM) / 2), 9, COL_TEXT, cv::FILLED, cv::LINE_AA);
+            drawTextCentered(img, std::to_string(N), xn, y0 + BAR_TOP - 14, COL_TEXT);
+            continue;
+        }
+
+        int xlo = valueToX(lo[r], limit), xhi = valueToX(hi[r], limit);
+        if (lo[r] <= hi[r]) { // 通常：min〜max
+            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP), cv::Point(xhi, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+        } else {              // min > max：0〜max と min〜上限
+            cv::rectangle(img, cv::Point(BAR_X0, y0 + BAR_TOP), cv::Point(xhi, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP), cv::Point(BAR_X1 - 1, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+        }
+        drawMarker(img, cv::Point(xhi, y0 + BAR_TOP - 2), true, COL_MAX);      // max：バーの上
+        drawMarker(img, cv::Point(xlo, y0 + BAR_BOTTOM + 1), false, COL_MIN);  // min：バーの下
+
+        // 値は、それぞれのつまみのそばに書く（max は ▼ の上、min は ▲ の下）
+        drawTextCentered(img, cv::format("max %d", hi[r]), xhi, y0 + BAR_TOP - MARK - 7, COL_MAX);
+        drawTextCentered(img, cv::format("min %d", lo[r]), xlo, y0 + BAR_BOTTOM + MARK + 17, COL_MIN);
+    }
+    return img;
+}
+
+bool Trackbar::handleMouse(int event, int x, int y, int flags) {
+    int* lo[3] = { &ch0_min, &ch1_min, &ch2_min };
+    int* hi[3] = { &ch0_max, &ch1_max, &ch2_max };
+    const int lim[3] = { ch0_max_val, ch1_max_val, ch2_max_val };
+
+    if (event == cv::EVENT_LBUTTONDOWN) {
+        int r = y / ROW_H;
+        if (r < 0 || r > 3 || (r == 3 && N_max_val <= 0)) return false;
+        dragRow = r;
+        if (r < 3) { // 近いほうのつまみを選ぶ（max はバーの上、min はバーの下にある）
+            int xhi = valueToX(*hi[r], lim[r]), xlo = valueToX(*lo[r], lim[r]);
+            double dMax = std::hypot(x - xhi, y - (r * ROW_H + BAR_TOP - MARK / 2));
+            double dMin = std::hypot(x - xlo, y - (r * ROW_H + BAR_BOTTOM + MARK / 2));
+            dragMax = (dMax < dMin) || (dMax == dMin && x >= xhi);
+        }
+    } else if (event == cv::EVENT_LBUTTONUP) {
+        dragRow = -1;
+        return false;
+    } else if (!(event == cv::EVENT_MOUSEMOVE && (flags & cv::EVENT_FLAG_LBUTTON))) {
+        if (event == cv::EVENT_MOUSEMOVE) dragRow = -1; // ボタンを離したことを取りこぼした場合
+        return false;
+    }
+    if (dragRow < 0) return false;
+
+    int* target = (dragRow == 3) ? &N : (dragMax ? hi[dragRow] : lo[dragRow]);
+    int v = xToValue(x, (dragRow == 3) ? N_max_val : lim[dragRow]);
+    if (*target == v) return false;
+    *target = v;
+    return true;
+}
+
+void Trackbar::onMouse(int event, int x, int y, int flags, void* userdata) {
     auto* self = static_cast<Trackbar*>(userdata);
-    self->saveToFile(); // 変更のたびに即保存
+    if (self->handleMouse(event, x, y, flags)) {
+        cv::imshow(self->name, self->renderPanel());
+        self->saveToFile(); // 変更のたびに即保存
+    }
 }
 
 void Trackbar::setupTrackbars() {
-    cv::namedWindow(name, cv::WINDOW_NORMAL);
-    cv::resizeWindow(name, 600, 350);
-
-    cv::createTrackbar("ch0 min", name, &ch0_min, ch0_max_val, onTrackbarChanged, this);
-    cv::createTrackbar("ch0 max", name, &ch0_max, ch0_max_val, onTrackbarChanged, this);
-    cv::createTrackbar("ch1 min", name, &ch1_min, ch1_max_val, onTrackbarChanged, this);
-    cv::createTrackbar("ch1 max", name, &ch1_max, ch1_max_val, onTrackbarChanged, this);
-    cv::createTrackbar("ch2 min", name, &ch2_min, ch2_max_val, onTrackbarChanged, this);
-    cv::createTrackbar("ch2 max", name, &ch2_max, ch2_max_val, onTrackbarChanged, this);
-
-    // 追加：N のトラックバー
-    cv::createTrackbar("N", name, &N, N_max_val, onTrackbarChanged, this);
+    cv::namedWindow(name, cv::WINDOW_AUTOSIZE);
+    cv::imshow(name, renderPanel());
+    cv::setMouseCallback(name, onMouse, this);
 }
 
 void Trackbar::createTrackbar(int a, int b, int c) {
