@@ -114,6 +114,8 @@ void MyGLApp::key_up(int key, int x, int y){
 
 void MyGLApp::key_down_nml(unsigned char key, int x, int y){
     switch(key){
+        case 27:        // ESC キーで終了する
+            exit(0);
         case 'z':
             zzz=true;
             break;
