@@ -49,17 +49,9 @@
 - `common_functions/` と `common_data/` の中のファイルは書き換えないでください（授業で更新することがあり、書き換えると受け取りのときに衝突します）。
 - OpenCV の読み込みには `common_functions/opencv_all.hpp` を使います（OpenCV 4 と 5 の違いを吸収するため）。
 
-## 画像の出典
+## 画像について
 
-`common_data/quiz_futsal.png`（小テストの写真）は、次の写真をもとに作りました。
-
-- もとの写真：CDAG「Futsal at Domo Polideportivo, Guatemala City.jpg」
-  https://commons.wikimedia.org/wiki/File:Futsal_at_Domo_Polideportivo,_Guatemala_City.jpg
-- ライセンス：CC BY 2.0（https://creativecommons.org/licenses/by/2.0/）
-- 加えた変更：切り出し、縮小、コートの大きさと座標軸の書き込み
-- この画像を使うときも、もとの写真の作者（CDAG）と出典を表示してください。
-
-`common_data` のそのほかの練習用の画像（`gray_gradient.png`、`transform_grid.png`、`oblique_floor.png`）は、この授業のために作ったものです。
+`common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、小テストの画像（`quiz_offside.png`）は、この授業のために作ったものです。
 
 ## 由来
 
