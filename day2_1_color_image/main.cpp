@@ -7,6 +7,8 @@
 //   有効にする方法 : 「ここから」の行から「ここまで」の行までを選び、Mac は ⌘ + /、Windows は Ctrl + / を押す。
 //                    もう一度押すと、もとに戻る。
 //                    説明の行は //// で始めてあるので、一緒に選んでも // が残り、説明のままになる。
+//   ____ と書いてある所は、空白である。その手順を有効にしたら、行の右の説明を読んで、自分で書き入れる。
+//                    書き入れないと、ビルドがエラーになる（エディタでは、その場所に赤い波線が出る）。
 //   手順は、番号の順に有効にする（あとの手順は、前の手順の結果を使う）。
 //
 // 「colortrack」ウィンドウのバー（手順 3 から使う）
@@ -52,7 +54,7 @@ int main()
     //// 手順 2: HSV（色相・彩度・明度）に変換する。H・S・V の 3 枚に分け、横に並べて表示する
     //// ---- 手順 2 ここから ----
     // Mat hsv;
-    // cvtColor(image, hsv, COLOR_BGR2HSV);
+    // cvtColor(image, hsv, ____);   // ← ____ に、「B・G・R から H・S・V へ」の変換の指定を書く
     // vector<Mat> channels;
     // split(hsv, channels);            // channels[0] = H、channels[1] = S、channels[2] = V
     // Mat hsvView;
@@ -70,10 +72,10 @@ int main()
         // colorRange(hsv, mask,
         //            bar.ch0_min, bar.ch0_max,
         //            bar.ch1_min, bar.ch1_max,
-        //            bar.ch2_min, bar.ch2_max,
-        //            1);
-        // resize(mask, mask, Size(502, 360));
-        // imshow("mask", mask);
+        //            bar.ch2_min, bar.ch2_max);
+        // Mat maskView;                               // 表示用に縮小したマスク（mask そのものは、手順 4 で使うので縮小しない）
+        // resize(mask, maskView, Size(502, 360));
+        // imshow("mask", maskView);
         //// ---- 手順 3 ここまで ----
 
         //// 手順 4: 白いかたまりの輪郭を取り出し、面積が最大のものを選ぶ（小さなノイズは選ばれない）
@@ -97,7 +99,7 @@ int main()
         //// ---- 手順 5 ここから ----
         // if (maxArea >= MIN_AREA) {
         //     Moments m = moments(contours[largest]);
-        //     Point2d center(m.m10 / m.m00, m.m01 / m.m00);
+        //     Point2d center(____, ____);   // ← ____ に、重心の横の位置の式と、縦の位置の式を書く（m.m00・m.m10・m.m01 を使う）
         //     circle(view, center, 20, {255, 255, 255}, -1);
         //     putText(view, format("area=%d  center=(%d, %d)", (int)maxArea, cvRound(center.x), cvRound(center.y)),
         //             Point(20, 50), FONT_HERSHEY_SIMPLEX, 1.4, {0, 0, 0}, 3);

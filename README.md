@@ -32,10 +32,13 @@
 | `day1_setup_check/` | 1 日目：開発環境の動作確認（3D 表示・OpenCV・カメラ） |
 | `day2_0_gray_image/` | 2 日目：白黒の画像を、しきい値で白と黒に分ける |
 | `day2_1_color_image/` | 2 日目：静止画から、色で対象を取り出す |
-| `day2_2_camera_check/` | 2 日目：カメラの番号・解像度・フレームレートを調べる |
+| `day2_2_camera_check/` | 2 日目：カメラに接続して映像を表示する。設定を調べ、静止画を保存する |
 | `day2_3_live_tracking/` | 2 日目：ライブ映像で、色で対象を追跡する |
+| `day2_4_transform/` | 2 日目：透視変換で、画像を変形する。保存した写真を、真上から見た形に直す |
+| `day2_5_plane_live/` | 2 日目：ライブ映像で、平面の上の対象の位置を実際の長さで測る |
 | `common_functions/` | すべての演習で使う共通の関数（画像処理・3D 表示など） |
 | `common_data/` | 3D モデル・マーカーなどの共通のデータ |
+| `captured_images/` | `day2_2_camera_check` で保存した静止画が入る（リポジトリには含めません） |
 | `.vscode/` | ビルド・実行・デバッグの設定（Mac と Windows で書き分けている） |
 
 各演習のフォルダの中の `build/` には、ビルドした実行ファイルが作られます。`output/` には、プログラムが実行中に保存するファイル（調整した値、記録したデータなど）が作られます。どちらも、リポジトリには含めません。
@@ -45,6 +48,18 @@
 - このフォルダは、iCloud Drive・Google Drive・OneDrive などのクラウド同期フォルダに置かないでください。同期によって編集した内容が失われることがあります。
 - `common_functions/` と `common_data/` の中のファイルは書き換えないでください（授業で更新することがあり、書き換えると受け取りのときに衝突します）。
 - OpenCV の読み込みには `common_functions/opencv_all.hpp` を使います（OpenCV 4 と 5 の違いを吸収するため）。
+
+## 画像の出典
+
+`common_data/quiz_futsal.png`（小テストの写真）は、次の写真をもとに作りました。
+
+- もとの写真：CDAG「Futsal at Domo Polideportivo, Guatemala City.jpg」
+  https://commons.wikimedia.org/wiki/File:Futsal_at_Domo_Polideportivo,_Guatemala_City.jpg
+- ライセンス：CC BY 2.0（https://creativecommons.org/licenses/by/2.0/）
+- 加えた変更：切り出し、縮小、コートの大きさと座標軸の書き込み
+- この画像を使うときも、もとの写真の作者（CDAG）と出典を表示してください。
+
+`common_data` のそのほかの練習用の画像（`gray_gradient.png`、`transform_grid.png`、`oblique_floor.png`）は、この授業のために作ったものです。
 
 ## 由来
 

@@ -3,6 +3,9 @@ build/
 *.exe
 # files the programs save while running (slider values, recorded CSV, camera photos)
 output/
+# still images saved from the camera by day2_2_camera_check (each student's own; the folder itself is kept)
+captured_images/*
+!captured_images/.gitkeep
 # macOS / Windows / editor
 .DS_Store
 Thumbs.db

@@ -22,6 +22,9 @@ public:
 
     // 上限値（HSVなら 180,255,255 など）
     void setMaxValues(int ch0_max_val_, int ch1_max_val_, int ch2_max_val_);
+    // パネルを表示する倍率（1 でもとの大きさ。0.7 なら、縦・横とも 0.7 倍に縮めて表示する）。createTrackbar() の前に呼ぶ
+    void setPanelZoom(double zoom_);
+
     // N の上限値（デフォルト100）。0 にすると、N のバーを出さない
     void setNMaxValue(int n_max_val_);
 
@@ -50,6 +53,8 @@ private:
     static void onMouse(int event, int x, int y, int flags, void* userdata);
     bool handleMouse(int event, int x, int y, int flags); // 値が変わったら true
     cv::Mat renderPanel() const;                          // パネルの画像を作る
+    cv::Mat shownPanel() const;                           // パネルの画像を、表示する倍率に合わせたもの
+    double panelZoom = 1.0;                               // パネルを表示する倍率
     int  dragRow = -1;     // ドラッグ中の行（0〜2: ch0〜ch2、3: N）。-1 はドラッグしていない
     bool dragMax = false;  // ドラッグ中のつまみが max 側なら true
 
@@ -109,6 +114,26 @@ public:
 
 
 void colorRange(Mat src, Mat &dst, int a, int b, int c, int d, int e, int f, bool and_or=1);
+
+// 色の範囲を決めるバー（H・S・V の 3 本）を、name という名前のウィンドウに用意して返す。
+// はじめて呼ばれたときに作り、2 回目からは同じものを返す。くり返しの中で、毎回呼んでよい。
+// パネルは、小さめ（0.7 倍）に表示する。バーの値は output/name.yml に保存され、次に起動したときも使われる。
+Trackbar& colorBar(const std::string& name);
+
+// いまの日時を、「月日_時分秒」の形の文字列にして返す（例 : 12 月 10 日 15 時 30 分 45 秒なら "1210_153045"）
+std::string timeStamp();
+
+// 行列の中身を、title を見出しにして、ターミナルに表示する（小数点以下 4 けた。計算の誤差で出るごく小さな値は 0 と表示する）
+void printMatrix(const std::string& title, const cv::Mat& matrix);
+
+// ツール : カーソルの位置を表示する（使い方が分かれば十分。しくみは、授業では扱わない）。
+// imshow(name, image) のすぐあとに、同じ name と image で呼ぶ。くり返しの中では、毎回呼ぶ。
+// name のウィンドウの上にカーソルを置くと、その位置に小さな点を描き、位置 [画素] を「cursor」ウィンドウに表示する。
+// クリックすると、その位置を「cursor」ウィンドウに残し、ターミナルにも表示する。
+// 「cursor」ウィンドウには、クリックした位置が古い順に 4 つまで残る。いちばん新しいものには new と付く。
+// image そのものは書き換えない（点は、表示用の写しに描く）。
+// 位置は、ウィンドウに表示されている画像の上での位置である（表示の前に縮小した画像では、縮小したあとの位置になる）。
+void showCursorPosition(const std::string& name, const cv::Mat& image);
 void multiChannelRangeMask(const cv::Mat& src,
                            cv::Mat& dst,
                            const std::vector<cv::Point2i>& ranges,

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <iostream>
 #include <filesystem>   // std::filesystem::exists / create_directories（MinGWでは明示includeが必要）
+#include <map>
+#include <ctime>
 
 using namespace std;
 using namespace cv;
@@ -495,6 +497,127 @@ void Trackbar::saveToFile() const {
        << "N"      << N;
 }
 
+std::string timeStamp() {
+    std::time_t now = std::time(nullptr);
+    std::tm local = *std::localtime(&now);
+    char text[32];
+    std::strftime(text, sizeof(text), "%m%d_%H%M%S", &local);
+    return text;
+}
+
+void printMatrix(const std::string& title, const cv::Mat& matrix) {
+    cv::Mat m;
+    matrix.convertTo(m, CV_64F);
+    std::cout << title << "（" << m.rows << " 行 " << m.cols << " 列）" << std::endl;
+    for (int r = 0; r < m.rows; r++) {
+        for (int c = 0; c < m.cols; c++) {
+            double v = m.at<double>(r, c);
+            if (std::abs(v) < 0.00005) v = 0;   // -0.0000 と表示されないようにする
+            std::cout << cv::format("%12.4f", v);
+        }
+        std::cout << std::endl;
+    }
+}
+
+// ---- ツール : カーソルの位置を表示する ----
+namespace cursortool {
+struct Entry {
+    std::string name;   // ウィンドウの名前
+    cv::Mat image;      // そのウィンドウに表示している画像（点を描く前のもの）
+};
+std::map<std::string, Entry*> watched;   // 見張っているウィンドウ
+std::string currentWindow;               // いまカーソルがあるウィンドウ
+cv::Point current(-1, -1);               // いまのカーソルの位置
+struct Click {
+    std::string window;   // クリックしたウィンドウ
+    cv::Point at;         // クリックした位置
+};
+std::vector<Click> clicks;               // クリックした位置の記録（古い順。最大 MAX_CLICKS 個）
+const int MAX_CLICKS = 4;
+
+// 「cursor」ウィンドウに出す画像
+cv::Mat render() {
+    cv::Mat img(84 + 26 * MAX_CLICKS + 10, 380, CV_8UC3, cv::Scalar(32, 32, 32));
+    const cv::Scalar text(228, 228, 228), dim(150, 150, 150), accent(40, 150, 245);
+    if (current.x < 0) {
+        cv::putText(img, "move the cursor over an image", cv::Point(12, 44), cv::FONT_HERSHEY_SIMPLEX, 0.55, dim, 1, cv::LINE_AA);
+    } else {
+        cv::putText(img, "window: " + currentWindow, cv::Point(12, 24), cv::FONT_HERSHEY_SIMPLEX, 0.5, dim, 1, cv::LINE_AA);
+        cv::putText(img, cv::format("x = %d   y = %d", current.x, current.y), cv::Point(12, 62), cv::FONT_HERSHEY_SIMPLEX, 0.9, text, 2, cv::LINE_AA);
+    }
+    // クリックした位置（古い順に、最大 MAX_CLICKS 個。いちばん新しいものに new と書く）
+    cv::line(img, cv::Point(12, 80), cv::Point(img.cols - 12, 80), cv::Scalar(70, 70, 70), 1);
+    for (int i = 0; i < (int)clicks.size(); i++) {
+        bool newest = (i == (int)clicks.size() - 1);
+        int y = 104 + 26 * i;
+        std::string line = cv::format("click  (%d, %d)   ", clicks[i].at.x, clicks[i].at.y) + clicks[i].window;
+        cv::putText(img, line, cv::Point(12, y), cv::FONT_HERSHEY_SIMPLEX, 0.55, newest ? text : dim, 1, cv::LINE_AA);
+        if (newest) cv::putText(img, "new", cv::Point(img.cols - 50, y), cv::FONT_HERSHEY_SIMPLEX, 0.55, accent, 2, cv::LINE_AA);
+    }
+    return img;
+}
+
+// 画像の写しに、カーソルの位置の点を描いたもの（もとの画像は変えない）
+cv::Mat withDot(const cv::Mat& image, cv::Point at) {
+    cv::Mat view;
+    if (image.channels() == 1) cv::cvtColor(image, view, cv::COLOR_GRAY2BGR);
+    else view = image.clone();
+    cv::circle(view, at, 4, cv::Scalar(255, 255, 255), cv::FILLED, cv::LINE_AA);   // 白いふち
+    cv::circle(view, at, 3, cv::Scalar(255, 0, 255), cv::FILLED, cv::LINE_AA);     // 赤紫の点
+    return view;
+}
+
+void onMouse(int event, int x, int y, int, void* userdata) {
+    Entry* entry = static_cast<Entry*>(userdata);
+    bool changed = (entry->name != currentWindow) || (cv::Point(x, y) != current);
+    // カーソルが別のウィンドウから移ってきたときは、前のウィンドウに残っている点を消す
+    if (entry->name != currentWindow && watched.count(currentWindow) && !watched[currentWindow]->image.empty())
+        cv::imshow(currentWindow, watched[currentWindow]->image);
+    currentWindow = entry->name;
+    current = cv::Point(x, y);
+    if (event == cv::EVENT_LBUTTONDOWN) {
+        clicks.push_back(Click{ entry->name, current });
+        if ((int)clicks.size() > MAX_CLICKS) clicks.erase(clicks.begin());   // いちばん古いものを捨てる
+        std::cout << "クリックした位置 [" << entry->name << "]  (" << x << ", " << y << ")" << std::endl;
+        changed = true;
+    }
+    if (changed) {
+        cv::imshow("cursor", render());
+        if (!entry->image.empty()) cv::imshow(entry->name, withDot(entry->image, current));
+    }
+}
+
+int silentError(int, const char*, const char*, const char*, int, void*) { return 0; }
+
+// ウィンドウがあるかどうかを調べる（ないときに OpenCV が出すエラーの表示は、出さないようにする）
+bool windowExists(const std::string& name) {
+    bool exists = false;
+    cv::ErrorCallback previous = cv::redirectError(silentError);
+    try {
+        exists = cv::getWindowProperty(name, cv::WND_PROP_VISIBLE) > 0;
+    } catch (const cv::Exception&) {
+        exists = false;
+    }
+    cv::redirectError(previous);
+    return exists;
+}
+} // namespace cursortool
+
+void showCursorPosition(const std::string& name, const cv::Mat& image) {
+    using namespace cursortool;
+    if (image.empty()) return;
+    if (!watched.count(name)) {
+        if (!windowExists(name)) return;        // imshow() より前に呼ばれた場合は、何もしない
+        Entry* entry = new Entry{ name, cv::Mat() };   // プログラムが終わるまで使い続けるので、解放しない
+        watched[name] = entry;
+        cv::setMouseCallback(name, onMouse, entry);
+        if (watched.size() == 1) cv::imshow("cursor", render());
+    }
+    watched[name]->image = image.clone();
+    // カーソルがこのウィンドウの上にあるときは、点を描いた画像に差し替える
+    if (currentWindow == name && current.x >= 0) cv::imshow(name, withDot(image, current));
+}
+
 // ---- 調整用のパネル ----
 // OpenCV 標準のトラックバーは 1 本につき値が 1 つなので、範囲（min〜max）を 1 本で扱えるよう自前で描画する。
 //   ・バーの上の ▼ が max、下の ▲ が min。近いほうのつまみをドラッグして動かす。
@@ -610,18 +733,45 @@ bool Trackbar::handleMouse(int event, int x, int y, int flags) {
     return true;
 }
 
+void Trackbar::setPanelZoom(double zoom_) {
+    panelZoom = (zoom_ > 0) ? zoom_ : 1.0;
+}
+
+cv::Mat Trackbar::shownPanel() const {
+    cv::Mat panel = renderPanel();
+    if (panelZoom == 1.0) return panel;
+    cv::Mat small;
+    cv::resize(panel, small, cv::Size(), panelZoom, panelZoom, panelZoom < 1 ? cv::INTER_AREA : cv::INTER_LINEAR);
+    return small;
+}
+
 void Trackbar::onMouse(int event, int x, int y, int flags, void* userdata) {
     auto* self = static_cast<Trackbar*>(userdata);
-    if (self->handleMouse(event, x, y, flags)) {
-        cv::imshow(self->name, self->renderPanel());
+    // 縮めて表示している場合は、もとの大きさでの位置に直してから調べる
+    if (self->handleMouse(event, cvRound(x / self->panelZoom), cvRound(y / self->panelZoom), flags)) {
+        cv::imshow(self->name, self->shownPanel());
         self->saveToFile(); // 変更のたびに即保存
     }
 }
 
 void Trackbar::setupTrackbars() {
     cv::namedWindow(name, cv::WINDOW_AUTOSIZE);
-    cv::imshow(name, renderPanel());
+    cv::imshow(name, shownPanel());
     cv::setMouseCallback(name, onMouse, this);
+}
+
+Trackbar& colorBar(const std::string& name) {
+    static std::map<std::string, Trackbar*> bars;   // 作ったバー（プログラムが終わるまで使い続けるので、解放しない）
+    auto it = bars.find(name);
+    if (it != bars.end()) return *it->second;
+    Trackbar* bar = new Trackbar();
+    bar->setName(name);
+    bar->setNMaxValue(0);          // 対象の数（N）のバーは出さない
+    bar->setPanelZoom(0.7);        // 小さめに表示する
+    bar->loadparameters();
+    bar->createTrackbar(name, 180, 255, 255);
+    bars[name] = bar;
+    return *bar;
 }
 
 void Trackbar::createTrackbar(int a, int b, int c) {
