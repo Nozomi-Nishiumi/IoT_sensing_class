@@ -12,11 +12,14 @@
   // Windows のコマンドには二重引用符を使わない（VS Code から PowerShell に渡すときに取り除かれ、構文エラーになる）。
   // Windows は MSYS2 の UCRT64（C:/msys64/ucrt64）を使う。UCRT64 に OpenCV が入っていない PC では、案内を表示して止まる
   // （以前の MINGW64 には OpenCV 4 しかなく、この講義のプログラムはビルドできない）。
+  // 実行するコマンドの文（if で始まる長い 1 行）は、ターミナルに表示しない（"presentation" の "echo": false）。
+  // 表示すると、コマンドの中の案内の文面が読めてしまい、エラーが起きたように見える。
   "version": "2.0.0",
   "tasks": [
     {
       "label": "build",
       "type": "shell",
+      "presentation": { "echo": false },
       "osx": {
         "command": "if [ ! -f \"${fileDirname}/main.cpp\" ]; then echo '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1; fi; pkill -f \"^$PWD/[^/]*/build/app\\$\" >/dev/null 2>&1 && sleep 0.3; mkdir -p \"${fileDirname}/build\" && clang++ \"${fileDirname}\"/*.cpp common_functions/*.cpp -std=c++17 -g -O0 -DGL_SILENCE_DEPRECATION -Icommon_functions -I. -I/opt/homebrew/opt/opencv/include/opencv5 -I/opt/X11/include -L/opt/homebrew/opt/opencv/lib -L/opt/X11/lib -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio -lopencv_highgui -lopencv_geometry -lopencv_calib -lopencv_features -lopencv_objdetect -framework OpenGL -framework GLUT -o \"${fileDirname}/build/app\""
       },
@@ -32,6 +35,7 @@
     {
       "label": "run",
       "type": "shell",
+      "presentation": { "echo": false },
       "dependsOn": "build",
       "osx": {
         "command": "\"${fileDirname}/build/app\"",
