@@ -35,6 +35,7 @@
 | `day2_2_camera_check/` | 2 日目：カメラに接続して映像を表示する。設定を調べ、静止画を保存する |
 | `day2_3_live_tracking/` | 2 日目：ライブ映像で、色で対象を追跡する |
 | `day2_4_transform/` | 2 日目：透視変換で、画像を変形する。保存した写真を、真上から見た形に直す |
+| `day2_practice/` | 2 日目：演習。サッカーの画像を真上から見た形に直し、オフサイドラインを引く |
 | `day2_5_plane_live/` | 2 日目：ライブ映像で、平面の上の対象の位置を実際の長さで測る |
 | `common_functions/` | すべての演習で使う共通の関数（画像処理・3D 表示など） |
 | `common_data/` | 3D モデル・マーカーなどの共通のデータ |
@@ -51,7 +52,7 @@
 
 ## 画像について
 
-`common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、小テストの画像（`quiz_offside.png`）は、この授業のために作ったものです。
+`common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、演習の画像（`quiz_offside.png`）、コートの線の図面（`court_lines.png`）は、この授業のために作ったものです。
 
 ## 由来
 
