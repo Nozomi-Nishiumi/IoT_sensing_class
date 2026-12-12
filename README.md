@@ -37,6 +37,8 @@
 | `day2_4_transform/` | 2 日目：透視変換で、画像を変形する。保存した写真を、真上から見た形に直す |
 | `day2_practice/` | 2 日目：演習。サッカーの画像を真上から見た形に直し、オフサイドラインを引く |
 | `day2_5_plane_live/` | 2 日目：ライブ映像で、平面の上の対象の位置を実際の長さで測る |
+| `day3_1_calibration/` | 3 日目：チェスボードを写して、カメラを較正する（カメラ行列と、ゆがみの係数を求める） |
+| `day3_2_pnp/` | 3 日目：PnP 法で、カメラの位置を求め、真上と横から見た図に描く |
 | `common_functions/` | すべての演習で使う共通の関数（画像処理・3D 表示など） |
 | `common_data/` | 3D モデル・マーカーなどの共通のデータ |
 | `captured_images/` | `day2_2_camera_check` で保存した静止画が入る（リポジトリには含めません） |
@@ -52,7 +54,7 @@
 
 ## 画像について
 
-`common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、演習の画像（`quiz_offside.png`）、コートの線の図面（`court_lines.png`）は、この授業のために作ったものです。
+`common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、演習の画像（`quiz_offside.png`）、コートの線の図面（`court_lines.png`）、較正に使うチェスボード（`chessboard_10x7.png`）は、この授業のために作ったものです。
 
 ## 由来
 
