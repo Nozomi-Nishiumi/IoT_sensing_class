@@ -1,5 +1,5 @@
 // ============================================================
-// day3_3_pnp_vr — ボーナス : PnP 法で、現実の映像に CG を重ねる（3 日目 #5）
+// day3_3_ar_playground — ボーナス : PnP 法で、現実の映像に CG を重ねる（3 日目 #5）
 //
 // 自由に遊ぶためのプログラムである。空白はなく、そのまま動く。どこを書きかえてもよい。
 //
@@ -17,7 +17,7 @@
 // CG
 //   ArUco マーカーを写すと、その上にレゴの人形が立つ。マーカーを動かしたり傾けたりすると、人形も一緒に動く。
 //   aruco_model_of_id の数を 1 に変えると、その ID のマーカーには、人形の代わりに壁が出る。
-//   関数 FBO_contents() の終わりにある draw_CGmodels(); の // を外すと、色で追跡している対象の位置にも、人形が出る。
+//   関数 FBO_contents() の終わりに draw_CGmodels(); と書き足すと、色で追跡している対象の位置にも、人形が出る。
 //   対象の色は、day2_3_live_tracking で調整した値（output/camera_track.yml）を使う。
 //
 // 世界座標の単位は mm。原点は、シートの正方形の中心である（day3_2_pnp とは違う）。
@@ -40,8 +40,6 @@ using namespace std;
 using namespace cv;
 
 namespace {
-//vector<GLMmodel*>  models;
-//vector<GLuint> model_lists;
 GLMmodel* models[2]{};
 vector<double> obj_7={0.0,0.0,50.0,0.0,0.0,0.0,0.0,0.0};
 
@@ -77,10 +75,6 @@ const int aruco_model_of_id[ARUCO_MAX_ID]={0, 0};   // 0 : レゴの人形、1 :
 // ArUcoマーカーの実寸(1辺=黒枠込み)。calib() の objectPoints と同じ単位(=lego単位)で、
 // 印刷したマーカーの実サイズに合わせて調整する。位置・姿勢の絶対スケールはこの値で決まる。
 const double aruco_marker_size=40.0;
-
-
-
-
 
 // 実ウィンドウに、カメラのアスペクトを保って収まるビューポート矩形(中央フィット)を計算。
 // 従来の glViewport(0,0, aspect*800, 800) は実ウィンドウ寸法(init: 1280x832)と無関係な
@@ -138,9 +132,6 @@ void draw_environment(){
         frustum[2],
     });
 
-//    DRAW_SQU(texture_7[1], 1000, 600);
-
-
     glColor3d(1, 1, 1);
     glPointSize(10);
     glBegin(GL_LINE_LOOP);
@@ -148,7 +139,6 @@ void draw_environment(){
         glVertex3d(obj.x,obj.y,obj.z);
     }
     glEnd();
-
 
     if(!camera.rvec.empty()&&!camera.tvec.empty()){
         glPushMatrix();
@@ -169,7 +159,6 @@ void draw_environment(){
             glRotated((angle_rad * 180.0 / CV_PI), axis[0], axis[1], axis[2]);
         }
 
-
         glColor3d(1, 0.5, 0.5);
         glBegin(GL_LINE_LOOP);
         for(const auto& obj:frustum_ori){
@@ -188,7 +177,6 @@ void draw_environment(){
         glPopAttrib();
     }
 
-
     glBegin(GL_POINTS);
     for(const auto& obj:frustum){
         glVertex3d(obj.x,obj.y,obj.z);
@@ -197,8 +185,6 @@ void draw_environment(){
     glVertex3d(cam.x,cam.y,cam.z);
 
     glEnd();
-
-
 
     glBegin(GL_LINES);
     glVertex3d(cam.x,cam.y,cam.z);
@@ -213,9 +199,6 @@ void draw_environment(){
     }
     glEnd();
     glEnable(GL_DEPTH_TEST);
-
-
-
 
     glPushMatrix();
     glDisable(GL_DEPTH_TEST);
@@ -257,7 +240,6 @@ void draw_environment(){
     }
     glEnable(GL_DEPTH_TEST);
     glPopMatrix();
-
 
     //陰影ON-----------------------------
     glEnable(GL_LIGHTING);
@@ -338,45 +320,12 @@ void FBO_contents(){
         viewsetting();                        // ユーザーが視点1を選択中
     }
 
-
-
-//     float time_s = glutGet(GLUT_ELAPSED_TIME)/1000.0;
-//     glEnable(GL_BLEND);
-//     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-
-//     glDepthMask(GL_FALSE);  // 深度バッファ書き込みOFF
-
-//     glDisable(GL_LIGHTING);
-//     GLfloat light_pos[] = {0,0,100.0f,0};
-//     GLfloat plane[4] = {0.0f, 0.0f, 1.0f, 0.0f};
-//     drawSoftShadow(light_pos, plane, draw_simplecg);
-
-//     glDepthMask(GL_TRUE);   // 書き込みONに戻す
-//  glEnable(GL_BLEND);
-//     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-
-//     glEnable(GL_LIGHTING);
-//     glEnable(GL_LIGHT0);
-//     glPushMatrix();
-//     glTranslated(time_s*5.0, 0, time_s*5.0);
-//     glmDraw(models[0], GLM_SMOOTH| GLM_COLOR);
-//     glPopMatrix();
-
-
-
-    // glmDraw(models[1], GLM_SMOOTH);
-
-    // draw_CGmodels();      // 1個目のtgt(色追跡): z=0交点に models[0]
     draw_CGmodels_aruco();   // 2個目のtgt(ArUco): IDごとの位置・姿勢に対応モデル
 
 }
 
-
 void FBO_layer(){
     glClear(GL_DEPTH_BUFFER_BIT);
-//    glEnable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     FBO fboObj2;
@@ -422,23 +371,42 @@ void occulusion_viewer(){
     glEnable(GL_DEPTH_TEST);
 }
 
+// 水平面（z=0）に、10 cm ごとの格子を描く。eye は視点の位置。
+// 遠くの線ほど薄くして、線の間隔が画面の 1 画素ほどに詰まる距離で消す（重なって、白い帯に見えるのを防ぐ）。
+void drawGrid(Point3f eye){
+    const double spacing=100.0;                                                         // 線の間隔 [mm]
+    const double reach=std::clamp(sqrt(700.0*spacing*fabs(eye.z)), 1000.0, 60000.0);    // 線が消える距離 [mm]
+    const double step=reach/20.0;                                                       // 1 本の線を、この長さに区切って濃さを変える
+    auto vertex=[&](double x, double y){
+        double fade=std::max(0.0, 1.0-hypot(x-eye.x, y-eye.y)/reach);
+        glColor4d(0.4, 0.4, 0.4, 0.5*fade);
+        glVertex3d(x, y, 0);
+    };
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // 重なっても、線の色（0.4）より明るくならない混ぜ方
+    glBegin(GL_LINES);
+    for(double d=-reach; d<=reach; d+=spacing){
+        double x=round((eye.x+d)/spacing)*spacing, y=round((eye.y+d)/spacing)*spacing;
+        for(double a=-reach; a<reach; a+=step){
+            vertex(x, eye.y+a); vertex(x, eye.y+a+step);   // y の向きの線
+            vertex(eye.x+a, y); vertex(eye.x+a+step, y);   // x の向きの線
+        }
+    }
+    glEnd();
+    glColor4d(0.4, 0.4, 0.4, 0.5);   // このあとに描く映像の濃さ（0.5）を決める
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+}
+
 void myDisplay_7() {
     frame_gl++;//フレームカウント
 
-
-
-
     if(!camera.im_ori.empty()){
         Mat txtr;
-//        undistort(camera.im_ori, txtr, camera.cam_mat, camera.dist_coefs, camera.new_cam_mat);
 
-        //        for(int i=0;i<impoint2d.size();i++){
-//            cv::circle(txtr, impoint2d[i], 50,Scalar(255,255,255),7);
-//            cv::putText(txtr,to_string(i), impoint2d[i],FONT_HERSHEY_DUPLEX, 5,Scalar(255,255,255));
-//        }
         LoadCameraTextures(camera.im_ori, texture_7[0]);
     }
-
 
     // 'v' キーで viewsetting()⇔viewsetting2() を切替（MyGLApp::viewmode2 がトグルされる）。
     // viewsetting2 はカメラ姿勢(rvec/tvec)・cameraData・映像が必要で、未確定のまま呼ぶと
@@ -457,24 +425,15 @@ void myDisplay_7() {
         viewsetting();                        // ユーザーが視点1を選択中
     }
 
-
     glDisable(GL_LIGHT0);
     glDisable(GL_LIGHTING);
 
-    drawGround(vector<double> {
-        app_gl.POVfrom[0],
-        app_gl.POVfrom[1],
-        app_gl.POVfrom[2]},
-               100,0.4,0.4,0.4);
-
+    if(app_gl.viewmode2) drawGrid(cam);
+    else drawGrid(Point3f(app_gl.POVfrom[0], app_gl.POVfrom[1], app_gl.POVfrom[2]));
 
     // 背景を描画
-//    glDisable(GL_DEPTH_TEST);
     draw_environment();
-//    glEnable(GL_DEPTH_TEST);
 
-
-//    occulusion_viewer();
    FBO_layer();
 
 }
@@ -482,16 +441,6 @@ void myDisplay_7() {
 void additionalDisplay_7() {
 
 }
-
-
-
-
-
-
-
-
-
-
 
 void cap(){
 
@@ -518,7 +467,6 @@ void cap(){
     capture.set(CAP_PROP_FRAME_HEIGHT, 480);
     Mat frame;
 
-
     while (1){
         capture >> frame;
         if(!frame.empty()){
@@ -529,7 +477,6 @@ void cap(){
         }
     }
 
-
     while (1){
         capture >> frame;
         if(!frame.empty()) resize(frame, camera.im_ori, Size(640, 640*frame.rows/frame.cols));
@@ -538,15 +485,7 @@ void cap(){
 }
 
 void tgt_tracking(){
-//    camera.tgt.loadparameters("tgt");
 
-    // string yml="./output/cam_intrinsic_prameters_new.yml";
-
-
-    // cv::FileStorage fs(yml, cv::FileStorage::READ);
-    // fs["cameraMatrix"] >> camera.cam_mat;
-    // fs["distCoeffs"] >> camera.dist_coefs;
-    // fs.release();
     while(1){
         if(camera.im_ori.empty()||(camera.rvec.rows+camera.rvec.cols)!=4){continue;}
         Mat src=camera.im_ori.clone();
@@ -578,7 +517,6 @@ void tgt_tracking(){
         // 内部の行列転置で cv::Exception(empty matrix) になって落ちるので、その場合はスキップ。
         if(tgts.empty()){ continue; }
 
-
         // 歪み補正後のピクセル→正規化座標
         // 共有Matはローカルにスナップショット(ヘッダを固定)し、3x3有効時のみ使う。
         // 別スレッドとの競合で一時的に空/非3x3になり undistortPoints が terminate する事故を防ぐ。
@@ -594,8 +532,6 @@ void tgt_tracking(){
         std::vector<cv::Point3f> camPoints;
         for (const auto& p : normPoints)
             camPoints.emplace_back(p.x * depth, p.y * depth, depth);
-
-
 
         // カメラ座標 → ワールド座標へ変換
         cv::Mat R;
@@ -705,13 +641,6 @@ void calib(){
        Point3f(-75.0f, 75.0f, 0.0f)
    };
     double unit=150.0;
-    // vector<Point3f> objectPoints = {
-    //     Point3f(0,0,0),
-    //     Point3f(150.0,0,0),
-    //     Point3f(0,100.0,0),
-    //     Point3f(150.0,100.0,0)
-    // };
-
 
     while(1){
         if(camera.im_ori.empty()){continue;}
@@ -758,10 +687,7 @@ void calib(){
 
         if(hasDuplicatePoints(merged))continue;
 
-
         auto [matched2D, matched3D] = matchCorrespondingPoints(merged, objectPoints);
-
-
 
         impoint2d=matched2D;
         impoint3d=matched3D;
@@ -816,8 +742,6 @@ void calib(){
             {L  * depth, B * depth, depth}    // BL (imgCorners[3])
         };
 
-
-
         // カメラ座標 → ワールド座標へ変換
         cv::Mat R;
         cv::Rodrigues(camera.rvec, R);
@@ -832,7 +756,6 @@ void calib(){
                           camPoints.begin(),
                           camPoints.end());
 
-
         cv::Mat cameraPosition = -R.t() * camera.tvec;
         cam=Point3f(cameraPosition);
         transport_3d=exportdata;
@@ -840,10 +763,6 @@ void calib(){
         cameraData=exportcam;
     }
 }
-
-
-
-
 
 // ほかの演習で保存した色の範囲（バーの値）を読み込む
 void loadColor(Trackbar& bar, const string& path){
@@ -906,8 +825,6 @@ int main(int argc, char *argv[])
     glmTranslateModel(models[1], 0.0f, 0.0f, 40.1/2.0);
     Vec3 size=getBoundingBoxSize(models[1]);
 
-    // LoadGLTextures("../common_data/test_image.png", texture_7[1]);
-
     GLfloat light_pos[] = {0,0,100.0f,0};
     GLfloat light_amb[] = { 0.5, 0.5, 0.5, 1.0};
     GLfloat light_dif[] = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -918,8 +835,6 @@ int main(int argc, char *argv[])
     glLightfv(GL_LIGHT0, GL_SPECULAR, light_spec);
 
     app_gl.run();
-
-
 
     return(0);
 }
