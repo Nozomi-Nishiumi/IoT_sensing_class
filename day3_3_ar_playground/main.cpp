@@ -6,7 +6,7 @@
 // 用意するもの
 //   ・day3_2_pnp と同じシート（マーカー 4 個。1 辺 15 cm の正方形）。
 //   ・day3_1_calibration の結果（output/camera.yml）と、day3_2_pnp で調整したマーカーの色（output/origin.yml・others.yml）。
-//   ・ArUco マーカー（ID 0 と 1。黒い枠の 1 辺 40 mm）。common_data/ArUco_markers/aruco_markers_A4.pdf を、実際の大きさ（100 %）で印刷したもの。
+//   ・ArUco マーカー（ID 0 と 1。黒い枠の 1 辺 30 mm）。common_data/ArUco_markers/aruco_markers_A4.pdf を、実際の大きさ（100 %）で印刷したもの。
 //     ちがう大きさのマーカーを使うときは、黒い枠の 1 辺の長さ [mm] を aruco_marker_size に書く。
 //
 // キーの操作（3D 表示のウィンドウを選んで押す）
@@ -74,7 +74,7 @@ ArucoPose aruco_poses[ARUCO_MAX_ID]; // aruco_tracking() が書き込み、draw_
 const int aruco_model_of_id[ARUCO_MAX_ID]={0, 0};   // 0 : レゴの人形、1 : 壁
 // ArUcoマーカーの実寸(1辺=黒枠込み)。calib() の objectPoints と同じ単位(=lego単位)で、
 // 印刷したマーカーの実サイズに合わせて調整する。位置・姿勢の絶対スケールはこの値で決まる。
-const double aruco_marker_size=40.0;
+const double aruco_marker_size=30.0;
 
 // 実ウィンドウに、カメラのアスペクトを保って収まるビューポート矩形(中央フィット)を計算。
 // 従来の glViewport(0,0, aspect*800, 800) は実ウィンドウ寸法(init: 1280x832)と無関係な
@@ -371,30 +371,20 @@ void occulusion_viewer(){
     glEnable(GL_DEPTH_TEST);
 }
 
-// 水平面（z=0）に、10 cm ごとの格子を描く。eye は視点の位置。
-// 遠くの線ほど薄くして、線の間隔が画面の 1 画素ほどに詰まる距離で消す（重なって、白い帯に見えるのを防ぐ）。
-void drawGrid(Point3f eye){
-    const double spacing=100.0;                                                         // 線の間隔 [mm]
-    const double reach=std::clamp(sqrt(700.0*spacing*fabs(eye.z)), 1000.0, 60000.0);    // 線が消える距離 [mm]
-    const double step=reach/20.0;                                                       // 1 本の線を、この長さに区切って濃さを変える
-    auto vertex=[&](double x, double y){
-        double fade=std::max(0.0, 1.0-hypot(x-eye.x, y-eye.y)/reach);
-        glColor4d(0.4, 0.4, 0.4, 0.5*fade);
-        glVertex3d(x, y, 0);
-    };
+// 水平面（z=0）に、10 cm ごとの格子を描く。
+// 線が重なるほど明るくなるが、線の色（0.4）より明るくはならない混ぜ方にする（遠くの線が、真っ白な帯に見えるのを防ぐ）。
+void drawGrid(){
+    const double spacing=100.0, reach=60000.0;           // 線の間隔と、格子を描く範囲 [mm]
     glDisable(GL_DEPTH_TEST);
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   // 重なっても、線の色（0.4）より明るくならない混ぜ方
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glColor4d(0.4, 0.4, 0.4, 0.5);                       // 線の色（重なったときの明るさの上限）と、1 本の濃さ
     glBegin(GL_LINES);
-    for(double d=-reach; d<=reach; d+=spacing){
-        double x=round((eye.x+d)/spacing)*spacing, y=round((eye.y+d)/spacing)*spacing;
-        for(double a=-reach; a<reach; a+=step){
-            vertex(x, eye.y+a); vertex(x, eye.y+a+step);   // y の向きの線
-            vertex(eye.x+a, y); vertex(eye.x+a+step, y);   // x の向きの線
-        }
+    for(double p=-reach; p<=reach; p+=spacing){
+        glVertex3d(-reach, p, 0); glVertex3d(reach, p, 0);
+        glVertex3d(p, -reach, 0); glVertex3d(p, reach, 0);
     }
     glEnd();
-    glColor4d(0.4, 0.4, 0.4, 0.5);   // このあとに描く映像の濃さ（0.5）を決める
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
 }
@@ -428,8 +418,7 @@ void myDisplay_7() {
     glDisable(GL_LIGHT0);
     glDisable(GL_LIGHTING);
 
-    if(app_gl.viewmode2) drawGrid(cam);
-    else drawGrid(Point3f(app_gl.POVfrom[0], app_gl.POVfrom[1], app_gl.POVfrom[2]));
+    drawGrid();
 
     // 背景を描画
     draw_environment();
