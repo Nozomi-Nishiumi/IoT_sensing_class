@@ -1,11 +1,11 @@
 // ============================================================
-// day4_4_ar_playground — ボーナス : PnP 法で、現実の映像に CG を重ねる（4 日目 #5）
+// day3_4_ar_playground — ボーナス : PnP 法で、現実の映像に CG を重ねる（3 日目 #5）
 //
 // 自由に遊ぶためのプログラムである。空白はなく、そのまま動く。どこを書きかえてもよい。
 //
 // 用意するもの
-//   ・day4_2_pnp と同じシート（マーカー 4 個。1 辺 15 cm の正方形）。
-//   ・day4_1_calibration の結果（output/camera.yml）と、day4_2_pnp で調整したマーカーの色（output/origin.yml・others.yml）。
+//   ・day3_2_pnp と同じシート（マーカー 4 個。1 辺 15 cm の正方形）。
+//   ・day3_1_calibration の結果（output/camera.yml）と、day3_2_pnp で調整したマーカーの色（output/origin.yml・others.yml）。
 //   ・ArUco マーカー（ID 0 と 1。黒い枠の 1 辺 30 mm）。common_data/ArUco_markers/aruco_markers_A4.pdf を、実際の大きさ（100 %）で印刷したもの。
 //     ちがう大きさのマーカーを使うときは、黒い枠の 1 辺の長さ [mm] を aruco_marker_size に書く。
 //
@@ -20,7 +20,7 @@
 //   関数 FBO_contents() の終わりに draw_CGmodels(); と書き足すと、色で追跡している対象の位置にも、人形が出る。
 //   対象の色は、day2_3_live_tracking で調整した値（output/camera_track.yml）を使う。
 //
-// 世界座標の単位は mm。原点は、シートの正方形の中心である（day4_2_pnp とは違う）。
+// 世界座標の単位は mm。原点は、シートの正方形の中心である（day3_2_pnp とは違う）。
 //
 // もとにしたもの: 配布環境の 07_cam_PnP_VR.cpp
 // ============================================================
@@ -451,7 +451,7 @@ void cap(){
         exit(0);
     }
 
-    // day4_1_calibration と同じ設定（幅 640 x 高さ 480 を要求し、届いた画像を幅 640 画素にそろえる）
+    // day3_1_calibration と同じ設定（幅 640 x 高さ 480 を要求し、届いた画像を幅 640 画素にそろえる）
     capture.set(CAP_PROP_FRAME_WIDTH, 640);
     capture.set(CAP_PROP_FRAME_HEIGHT, 480);
     Mat frame;
@@ -769,21 +769,21 @@ void loadColor(Trackbar& bar, const string& path){
 
 int main(int argc, char *argv[])
 {
-    // 較正の結果（day4_1_calibration）を読み込む
-    cv::FileStorage fs("../day4_1_calibration/output/camera.yml", cv::FileStorage::READ);
+    // 較正の結果（day3_1_calibration）を読み込む
+    cv::FileStorage fs("../day3_1_calibration/output/camera.yml", cv::FileStorage::READ);
     if(fs.isOpened()){
         fs["K"] >> camera.cam_mat;
         fs["dist"] >> camera.dist_coefs;
         fs.release();
     }
     if(camera.cam_mat.empty()){
-        cout<<"較正の結果を読み込めません。先に day4_1_calibration を手順 5 まで実行してください。"<<endl;
+        cout<<"較正の結果を読み込めません。先に day3_1_calibration を手順 5 まで実行してください。"<<endl;
         return 1;
     }
 
-    // マーカーの色（day4_2_pnp）と、追跡する対象の色（day2_3_live_tracking）を読み込む
-    loadColor(camera.ori, "../day4_2_pnp/output/origin.yml");
-    loadColor(camera.oth, "../day4_2_pnp/output/others.yml");
+    // マーカーの色（day3_2_pnp）と、追跡する対象の色（day2_3_live_tracking）を読み込む
+    loadColor(camera.ori, "../day3_2_pnp/output/origin.yml");
+    loadColor(camera.oth, "../day3_2_pnp/output/others.yml");
     loadColor(camera.tgt, "../day2_3_live_tracking/output/camera_track.yml");
     camera.tgt.N=1;   // 追跡する対象の数
 

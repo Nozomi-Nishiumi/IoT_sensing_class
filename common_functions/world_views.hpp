@@ -1,5 +1,5 @@
 // ============================================================
-// world_views — 世界座標のものを描く関数（4 日目の day4_2_pnp・day4_3_two_cameras で使う）
+// world_views — 世界座標のものを描く関数（3 日目の day3_2_pnp・day3_3_two_cameras で使う）
 //
 // 1. カメラの画像に、面の上の格子を描く関数（drawWorldGrid）
 // 2. 別の視点から見た図を描く関数（makeWorldViews・drawReferencePoints・drawCamera・drawRay・drawPoint）
