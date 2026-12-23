@@ -1,17 +1,19 @@
 // ============================================================
-// day3_2_pnp — PnP 法で、カメラの位置を求める（3 日目 #5）
+// day4_2_pnp — PnP 法で、カメラの位置を求める（4 日目 #5）
 //
 // 世界座標での位置が分かっている点が、画像のどこに写っているかを調べると、カメラの位置と向きを求められる。
 // この問題を PnP（Perspective-n-Point）問題といい、これを解く方法を PnP 法という。
 //   使うもの     : 点の、世界座標での位置（4 個のマーカーの中心。単位は cm）
 //                  その点が写っている、画像の上での位置 [画素]
-//                  カメラ行列 K と、ゆがみの係数（day3_1_calibration で求めた値）
+//                  カメラ行列 K と、ゆがみの係数（day4_1_calibration で求めた値）
 //   求まるもの   : 世界座標をカメラ座標に直す、回転 R と平行移動 t。
 //                  世界座標の点 X は、カメラ座標では R X + t になる。
 //   カメラの位置 : カメラ座標の原点（0, 0, 0）にあたる、世界座標の点。R X + t = 0 を、X について解く（手順 4）。
+//   光線         : 対象が写っている画素が分かると、対象は、カメラの位置から、ある向きへ伸びる 1 本の線（光線）の上にある（手順 6）。
+//                  1 台のカメラで分かるのは、ここまでである。光線の上のどこにあるかは、次の day4_3_two_cameras で、2 台のカメラを使って求める。
 //
 // 進め方
-//   手順 2 〜 5 は、行の先頭に // を付けて、動かないようにしてある（コメントアウト）。
+//   手順 2 〜 6 は、行の先頭に // を付けて、動かないようにしてある（コメントアウト）。
 //   有効にする方法 : 「ここから」の行から「ここまで」の行までを選び、Mac は ⌘ + /、Windows は Ctrl + / を押す。
 //                    もう一度押すと、もとに戻る。
 //                    説明の行は //// で始めてあるので、一緒に選んでも // が残り、説明のままになる。
@@ -23,7 +25,8 @@
 //   ・マーカー 4 個。中心どうしが正方形（1 辺 15 cm。2 日目と同じ）になるように置く。
 //     原点にするマーカーは 1 色、ほかの 3 個は、それとは別の 1 色にそろえる（2 日目のシートを、そのまま使える）。
 //   ・定規。求めたカメラの位置を、実際に測った値と比べる（手順 4）。
-//   ・先に day3_1_calibration を手順 5 まで実行して、較正の結果（output/camera.yml）を保存しておく。
+//   ・追跡する対象 1 個（手順 6）。マーカーの 2 色とは別の色にする（合わせて 3 色を使う）。
+//   ・先に day4_1_calibration を手順 5 まで実行して、較正の結果（output/camera.yml）を保存しておく。
 //
 // 位置の表し方（世界座標。単位は cm）
 //   原点は、原点のマーカーの中心。
@@ -33,15 +36,20 @@
 //   2 日目（day2_5）とは、x と y が入れかわっている。z を上向きにするためである（手順 3 で確かめる）。
 //
 // カメラの設定
-//   day3_1_calibration と同じ設定（幅 640 x 高さ 480 を要求し、届いた画像を幅 640 画素にそろえる）にする。
+//   day4_1_calibration と同じ設定（幅 640 x 高さ 480 を要求し、届いた画像を幅 640 画素にそろえる）にする。
 //   カメラも、較正したときと同じものを使う。
 //
 // 色のバー（手順 2 から使う。使い方は、day2_5 と同じ）
 //   「origin」 : 原点のマーカーの色。
 //   「others」 : ほかの 3 個のマーカーの色。
+//   「target」 : 追跡する対象の色（手順 6）。
 //   見つかったマーカーに、黄色の丸が付く。4 個とも見つかると、番号（0 が原点。そこから時計回りに 1・2・3）が付く。
+//   見つかった対象には、紫の丸が付く（手順 6）。
 //
-// 別の視点から見た図（手順 5。「views」ウィンドウ。背景は黒）
+// 別の視点から見た図（手順 5・6。「views」ウィンドウ。背景は黒）
+//   図は、共通の関数（makeWorldViews・drawReferencePoints・drawCamera・drawRay）で描く。
+//   描き方を知りたいときは、関数の名前を選んで、右クリック →「定義へ移動」で、common_functions/world_views.cpp を開く。
+//   使い方は、world_views.hpp のはじめに、まとめてある。
 //   左 : 真上から見た図。右が x、上が y（奥）。
 //   右 : 横から見た図。x の向き（右）から見る。右が y（奥）、上が z（高さ）。
 //   どちらも、1 cm を 4 画素で描く。真上から見た図の、暗い灰色の格子は、10 cm ごとである。
@@ -49,11 +57,13 @@
 //   オレンジと黄緑の丸が、参照点（手順 3 に書いた、マーカーの中心。オレンジが原点）。真上から見た図には、座標 [cm] を書く。
 //   紫の丸がカメラの位置、そこから伸びる太い紫の線が、カメラの向いている向き（10 cm の長さ）である。
 //   カメラの位置の座標 [cm] は、真上から見た図の左下に書く。
-//   細い紫の線は、カメラの視野である。画像の 4 つの角を通る光線を、カメラから 15 cm 先まで描いた四角すいになる。
+//   暗い紫の細い線は、カメラの視野である。画像の 4 つの角を通る光線を、カメラから 15 cm 先まで描いた四角すいになる。
 //   四角すいの開き具合は K（較正の結果）で決まり、置き場所と向きは R と t（PnP の結果）で決まる。
 //   レンズのゆがみは、考えに入れていない（おおよその形である）。
+//   手順 6 : 明るい紫の細い線が、カメラから対象へ向かう光線。面（z = 0）に当たる所まで描き、当たる所に小さい丸を付ける。
+//            対象が面の上にあれば、小さい丸が、対象の位置になる。対象を面から持ち上げると、小さい丸は、対象の真下からずれる。
 //   「camera」ウィンドウ（カメラの画像）には、手順 3 で、世界座標の軸と、面の上の 10 cm ごとの格子（灰色）を描いてある。
-//   格子は、x・y とも −20 〜 40 cm の範囲だけを描く。
+//   格子は、x・y とも −20 〜 40 cm の範囲だけを描く（共通の関数 drawWorldGrid）。
 //
 // 画像のウィンドウを選んで ESC キーを押すと、終了する。
 //
@@ -63,15 +73,10 @@
 #include <vector>
 #include "OpenCV_functions.hpp"
 #include "opencv_all.hpp"
+#include "world_views.hpp"
 
 using namespace std;
 using namespace cv;
-
-// 手順 5 で使う : 図の上での位置 [画素] を求める。図の原点 origin から、右へ a [cm]、上へ b [cm] の点（1 cm を 4 画素にする）
-Point toView(Point origin, double a, double b)
-{
-    return origin + Point(cvRound(a * 4), cvRound(-b * 4));
-}
 
 int main()
 {
@@ -84,13 +89,13 @@ int main()
     cap.set(CAP_PROP_FRAME_WIDTH, 640);
     cap.set(CAP_PROP_FRAME_HEIGHT, 480);
     Mat K, dist;   // カメラ行列と、ゆがみの係数
-    FileStorage file("../day3_1_calibration/output/camera.yml", FileStorage::READ);
+    FileStorage file("../day4_1_calibration/output/camera.yml", FileStorage::READ);
     if (file.isOpened()) {
         file["K"] >> K;
         file["dist"] >> dist;
     }
     if (K.empty()) {
-        cout << "較正の結果を読み込めません。先に day3_1_calibration を手順 5 まで実行してください。" << endl;
+        cout << "較正の結果を読み込めません。先に day4_1_calibration を手順 5 まで実行してください。" << endl;
         return 1;
     }
     printMatrix("カメラ行列 K", K);
@@ -147,22 +152,7 @@ int main()
         //     solved = ____(objectPoints, imagePoints, K, dist, rvec, tvec);   // ← ____ に、PnP 問題を解く関数の名前を書く
         // }
         // if (solved) {
-        //     // projectPoints : 世界座標の点を、画像の上の位置 [画素] に写す（K・ゆがみ・R・t を使う。PnP と逆向きの計算）
-        //     // カメラの画像に、面（z = 0）の上の 10 cm ごとの格子を描く（−20 〜 40 cm の範囲。2 cm ごとの点を写して、線で結ぶ）
-        //     for (int c = -20; c <= 40; c += 10) {
-        //         vector<Point3f> alongX, alongY;   // x の向きの線（y = c）と、y の向きの線（x = c）の上の点
-        //         for (int k = -20; k <= 40; k += 2) {
-        //             alongX.push_back(Point3f(k, c, 0));
-        //             alongY.push_back(Point3f(c, k, 0));
-        //         }
-        //         vector<Point2f> imageX, imageY;
-        //         projectPoints(alongX, rvec, tvec, K, dist, imageX);
-        //         projectPoints(alongY, rvec, tvec, K, dist, imageY);
-        //         for (int k = 0; k + 1 < (int)imageX.size(); k++) {
-        //             line(view, imageX[k], imageX[k + 1], {128, 128, 128}, 1);
-        //             line(view, imageY[k], imageY[k + 1], {128, 128, 128}, 1);
-        //         }
-        //     }
+        //     drawWorldGrid(view, K, dist, rvec, tvec);      // 面（z = 0）の上の 10 cm ごとの格子（共通の関数。描き方は、common_functions/world_views.cpp にある）
         //     drawFrameAxes(view, K, dist, rvec, tvec, 5);   // 世界座標の軸（原点から 5 cm）
         // }
         //// ---- 手順 3 ここまで ----
@@ -181,65 +171,40 @@ int main()
         //// ---- 手順 4 ここまで ----
 
         //// 手順 5: カメラの位置と向きを、別の視点から見た図に描く（左が真上から、右が横から見た図）。
-        ////         カメラの向きは、カメラ座標の前方 (0, 0, 1) を、世界座標の向きに直したものである
+        ////         図は、共通の関数で描く（描き方は、common_functions/world_views.cpp にある）。
+        ////         OpenCV の circle や line と同じで、描き込む画像（views）を、1 つ目に渡す。"side" は、右の図を、横から見た図にする指定
         //// ---- 手順 5 ここから ----
-        // Mat topView(400, 400, CV_8UC3, Scalar(0, 0, 0));    // 真上から見た図（背景は黒。右が x、上が y）
-        // Mat sideView(400, 400, CV_8UC3, Scalar(0, 0, 0));   // 横から見た図（背景は黒。右が y、上が z）
-        // Point topOrigin(170, 140);                          // 真上から見た図での、原点の位置 [画素]
-        // Point sideOrigin(260, 380);                         // 横から見た図での、原点の位置 [画素]
-        // Scalar cameraColor(255, 0, 255);                    // カメラを描く色（紫）
-        // for (int c = -100; c <= 100; c += 10) {             // 真上から見た図の、10 cm ごとの格子（暗い灰色）
-        //     line(topView, toView(topOrigin, c, -100), toView(topOrigin, c, 100), {50, 50, 50}, 1);
-        //     line(topView, toView(topOrigin, -100, c), toView(topOrigin, 100, c), {50, 50, 50}, 1);
-        // }
-        // line(sideView, toView(sideOrigin, -100, 0), toView(sideOrigin, 100, 0), {150, 150, 150}, 1);   // マーカーを置いた面（z = 0。明るい灰色）
-        // rectangle(topView, toView(topOrigin, 0, 0), toView(topOrigin, 15, 15), {255, 255, 255}, 1);   // マーカーの正方形（白）
-        // line(sideView, toView(sideOrigin, 0, 0), toView(sideOrigin, 15, 0), {255, 255, 255}, 2);      // 正方形（横から見ると、線になる）
-        // arrowedLine(topView, topOrigin, toView(topOrigin, 5, 0), {0, 0, 255}, 2);       // x 軸（赤）
-        // arrowedLine(topView, topOrigin, toView(topOrigin, 0, 5), {0, 255, 0}, 2);       // y 軸（緑）
-        // arrowedLine(sideView, sideOrigin, toView(sideOrigin, 5, 0), {0, 255, 0}, 2);    // y 軸（緑）
-        // arrowedLine(sideView, sideOrigin, toView(sideOrigin, 0, 5), {255, 160, 0}, 2);  // z 軸（黒の背景で見えるよう、明るい青にする）
-        // for (int i = 3; i >= 0; i--) {   // 参照点（手順 3 の objectPoints）。原点を最後に描く（横から見た図で、ほかの点と重なっても見えるように）
-        //     Point3f q = objectPoints[i];
-        //     Scalar color = (i == 0) ? Scalar(20, 110, 255) : Scalar(30, 230, 170);   // 原点はオレンジ、ほかは黄緑（シートと同じ色）
-        //     circle(topView, toView(topOrigin, q.x, q.y), 5, color, -1);
-        //     circle(sideView, toView(sideOrigin, q.y, q.z), 5, color, -1);
-        //     Point shift((q.x < 7.5) ? -95 : 10, (q.y < 7.5) ? 18 : -10);   // 座標の文字を、正方形の外側に書く（7.5 は、正方形の中心）
-        //     putText(topView, format("(%.0f, %.0f, %.0f)", q.x, q.y, q.z), toView(topOrigin, q.x, q.y) + shift,
-        //             FONT_HERSHEY_SIMPLEX, 0.45, color, 1);
-        // }
+        // Mat views = makeWorldViews("side");                  // 図を用意する（格子・面・マーカーの正方形・世界座標の軸までが描かれる）
+        // Scalar cameraColor(255, 0, 255);                     // カメラを描く色（紫）
+        // drawReferencePoints(views, "side", objectPoints);    // 参照点（手順 3 の objectPoints）
         // if (solved) {
-        //     double x = position.at<double>(0), y = position.at<double>(1), z = position.at<double>(2);
-        //     Mat forward = ____ * Mat(Vec3d(0, 0, 1));   // ← ____ に、カメラ座標の向きを、世界座標の向きに直す行列を書く（向きには、平行移動は関係しない）
-        //     double fx = forward.at<double>(0) * 10, fy = forward.at<double>(1) * 10, fz = forward.at<double>(2) * 10;   // 10 cm の長さにする
-        //     line(sideView, toView(sideOrigin, y, 0), toView(sideOrigin, y, z), {150, 150, 150}, 1);        // 面からの高さ（明るい灰色）
-        //     circle(topView, toView(topOrigin, x, y), 6, cameraColor, -1);                                  // カメラの位置
-        //     circle(sideView, toView(sideOrigin, y, z), 6, cameraColor, -1);
-        //     line(topView, toView(topOrigin, x, y), toView(topOrigin, x + fx, y + fy), cameraColor, 2);     // カメラの向き
-        //     line(sideView, toView(sideOrigin, y, z), toView(sideOrigin, y + fy, z + fz), cameraColor, 2);
-        //     putText(topView, format("camera (%.1f, %.1f, %.1f)", x, y, z), Point(10, 385), FONT_HERSHEY_SIMPLEX, 0.5, cameraColor, 1);
-        //     // カメラの視野（四角すい）: 画像の 4 つの角を通る光線を、カメラから 15 cm 先まで描く
-        //     vector<Point2d> imageCorners = { {0, 0}, {(double)image.cols, 0}, {(double)image.cols, (double)image.rows}, {0, (double)image.rows} };
-        //     vector<Vec3d> ends;                                         // 光線の先の点（世界座標）
-        //     for (Point2d p : imageCorners) {
-        //         Mat ray = K.inv() * Mat(Vec3d(p.x, p.y, 1)) * 15;       // カメラ座標での、光線の先の点（奥行き 15 cm）
-        //         Mat end = R.t() * ray + position;                       // 世界座標に直す（R X + t = ray を、X について解いたもの）
-        //         ends.push_back(Vec3d(end));
-        //     }
-        //     for (int i = 0; i < 4; i++) {
-        //         Vec3d a = ends[i], b = ends[(i + 1) % 4];               // となり合う 2 つの角
-        //         line(topView, toView(topOrigin, x, y), toView(topOrigin, a[0], a[1]), cameraColor, 1);        // カメラから角へ
-        //         line(topView, toView(topOrigin, a[0], a[1]), toView(topOrigin, b[0], b[1]), cameraColor, 1);  // 角と角を結ぶ
-        //         line(sideView, toView(sideOrigin, y, z), toView(sideOrigin, a[1], a[2]), cameraColor, 1);
-        //         line(sideView, toView(sideOrigin, a[1], a[2]), toView(sideOrigin, b[1], b[2]), cameraColor, 1);
-        //     }
+        //     drawCamera(views, "side", position, R, K, image.size(), cameraColor);   // カメラの位置・向き・視野
         // }
-        // putText(topView, "top (x: right, y: up)", Point(10, 20), FONT_HERSHEY_SIMPLEX, 0.5, {255, 255, 255}, 1);
-        // putText(sideView, "side (y: right, z: up)", Point(10, 20), FONT_HERSHEY_SIMPLEX, 0.5, {255, 255, 255}, 1);
-        // Mat views;
-        // hconcat(topView, sideView, views);   // 2 つの図を、横に並べて 1 枚にする
         // imshow("views", views);
         //// ---- 手順 5 ここまで ----
+
+        //// 手順 6: 対象を色で追跡し、カメラから対象へ向かう光線を、図に描く。
+        ////         対象が写っている画素 (u, v) から、光線の向きが分かる。K の逆行列 × (u, v, 1) が、カメラ座標での向きである
+        //// ---- 手順 6 ここから ----
+        // Trackbar& barTarget = colorBar("target");    // 対象の色のバー
+        // Mat maskTarget;
+        // colorRange(hsv, maskTarget,
+        //            barTarget.ch0_min, barTarget.ch0_max,
+        //            barTarget.ch1_min, barTarget.ch1_max,
+        //            barTarget.ch2_min, barTarget.ch2_max);
+        // vector<Point2f> target = get_N_targetpoints(maskTarget, 1);   // 対象の、画像の上での位置 [画素]（面積が最大の輪郭の重心）
+        // if (target.size() == 1) {
+        //     circle(view, target[0], 12, cameraColor, 2);              // 見つけた対象に、紫の丸を付ける
+        // }
+        // if (solved && target.size() == 1) {
+        //     vector<Point2f> corrected;                                // レンズのゆがみによるずれを、取り除いた位置 [画素]
+        //     undistortPoints(target, corrected, K, dist, noArray(), K);
+        //     Mat inCamera = K.inv() * Mat(Vec3d(corrected[0].x, corrected[0].y, 1));   // カメラ座標での、光線の向き
+        //     Mat direction = ____ * inCamera;               // ← ____ に、カメラ座標の向きを、世界座標の向きに直す行列を書く（向きには、平行移動は関係しない）
+        //     drawRay(views, "side", position, direction, cameraColor);   // カメラの位置から、direction の向きへ伸びる線
+        // }
+        // imshow("views", views);                                       // 光線を描き足したので、もう一度表示する
+        //// ---- 手順 6 ここまで ----
 
         imshow("camera", view);          // カメラの画像を表示する（ここは変えない）
         if (waitKey(1) == 27) break;     // ESC キーで終了
