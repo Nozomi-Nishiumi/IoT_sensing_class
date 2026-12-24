@@ -60,6 +60,8 @@
 
 `common_data` の練習用の画像（`gray_gradient.png`、`camera_image.png`、`transform_grid.png`）と、演習の画像（`quiz_offside.png`）、コートの線の図面（`court_lines.png`）、較正に使うチェスボード（`chessboard_10x7.png`）は、この授業のために作ったものです。
 
+`common_data/CG_objects` の `santa.obj`（サンタ）は、レゴの人形（`lego.obj`）に、帽子とひげを足したものです。`reindeer_sleigh.obj`（トナカイとそり）は、この授業のために作ったものです。どちらも、`day3_4_ar_playground` で使います。
+
 ## 由来
 
 配布環境 DXS_mac_vscode_distribution / DXS_win_vscode_distribution と、環境テスト用の DX_test_program_vscode_distribution（いずれも 2026 年版）をもとに、Mac と Windows の設定を 1 つにまとめ、OpenCV 5 に対応させたものです。

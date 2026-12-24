@@ -9,14 +9,15 @@
 //   ・day3_2_pnp と同じシート（マーカー 4 個。1 辺 15 cm の正方形）。
 //   ・day3_1_calibration の結果（output/camera.yml）と、day3_2_pnp で調整した色（output/origin.yml・others.yml・target.yml）。
 //     このプログラムには、色のバーがない。色を調整し直すときは、day3_2_pnp を実行する。
-//   ・ArUco マーカー（ID 0 と 1。黒い枠の 1 辺 3 cm）。common_data/ArUco_markers/aruco_markers_A4.pdf を、実際の大きさ（100 %）で印刷したもの。
+//   ・ArUco マーカー（ID 0・1・2。黒い枠の 1 辺 3 cm）。common_data/ArUco_markers/aruco_markers_A4.pdf を、実際の大きさ（100 %）で印刷したもの。
 //     ちがう大きさのマーカーを使うときは、黒い枠の 1 辺の長さ [cm] を aruco_marker_size に書く。
 //
 // 使い方
 //   1. 実行すると、3D 表示のウィンドウが開く。左上に、カメラの画像が出る。文字（状態や、キーの案内）は、左下に出る。
 //   2. マーカーが 4 個見つかると（画像に黄色の丸が 4 個付く）、3D 表示に、カメラ（紫の四角すい）が出る。
-//   3. ArUco マーカーを写すと、その上に、レゴの人形が立つ。マーカーを動かしたり傾けたりすると、人形も一緒に動く。
-//   4. v キーで、カメラの視点に切りかえる。カメラの映像の上に、人形が重なる（AR）。
+//   3. ArUco マーカーを写すと、その上に、CG が出る（ID 0 : レゴの人形、ID 1 : サンタ、ID 2 : トナカイとそり）。
+//      マーカーを動かしたり、回したり、傾けたりすると、CG も一緒に動いて、同じ向きになる。
+//   4. v キーで、カメラの視点に切りかえる。カメラの映像の上に、CG が重なる（AR）。
 //   5. Enter キーで、カメラを固定する。固定したあとは、シートのマーカーが、手や ArUco マーカーで隠れてもよい。
 //      もう一度 Enter キーを押すと、解除される。解除している間は、1 コマごとに、カメラの位置と向きを求め直すので、
 //      マーカーが 4 個とも写っていれば、カメラを手で動かしても、表示が付いてくる。
@@ -27,12 +28,12 @@
 //   1       : 手前の斜め上から見る（はじめの視点）    2 : 真上から    3 : 正面から    4 : 横から
 //   v       : 視点の切りかえ（自由に動かせる視点 ⇔ カメラの視点）
 //   Enter   : カメラの固定と解除
-//   f       : 色で追跡している対象の位置にも、人形を出す / 出さない
+//   f       : 色で追跡している対象の位置にも、レゴの人形を出す / 出さない
 //   ESC     : 終了
 //
 // CG
-//   aruco_model_of_id の数を 1 に変えると、その ID の ArUco マーカーには、人形の代わりに壁が出る。
-//   f キーを押すと、色で追跡している対象（day3_2_pnp の手順 6 と同じ）の位置にも、人形が出る。
+//   aruco_model_of_id の数を変えると、その ID の ArUco マーカーに出る CG が変わる（0 : レゴの人形、1 : 壁、2 : サンタ、3 : トナカイとそり）。
+//   f キーを押すと、色で追跡している対象（day3_2_pnp の手順 6 と同じ）の位置にも、レゴの人形が出る。
 //   1 台のカメラでは、対象が、光線の上のどこにあるかは分からない。そこで、「対象は、面（z = 0）の上にある」と考えて、
 //   光線が面に当たる所に、人形を立てる。対象を面から持ち上げると、人形は、対象の真下からずれる。
 //   ArUco マーカーは、4 つの角の位置が分かっているので、1 台のカメラでも、位置と向きの両方が求まる。
@@ -43,7 +44,7 @@
 //   四角すい       : カメラ。頂点がカメラの位置。底の面に、カメラの画像を貼ってある。
 //                    カメラから面へ下ろした線と、カメラに写る範囲（面の上の、暗い色の四角）も出る。
 //   細い線         : カメラから、色で追跡している対象へ向かう光線。面に当たる所まで描く。
-//   レゴの人形     : ArUco マーカーの位置と向き。
+//   CG             : ArUco マーカーの位置と向き。
 //
 // カメラの視点（v キー。AR）
 //   3D の図を、カメラと同じ位置・向き・画角（K から決まる）で描くと、実際の映像に写っている物と、ぴったり重なる。
@@ -73,8 +74,8 @@ using namespace cv;
 namespace {
 
 // ---- ArUco マーカー ----
-const int ARUCO_MAX_ID = 2;                          // 使うマーカーの ID は、0 から ARUCO_MAX_ID − 1 まで
-const int aruco_model_of_id[ARUCO_MAX_ID] = {0, 0};  // マーカーの ID ごとの、出す CG の番号（0 : レゴの人形、1 : 壁）
+const int ARUCO_MAX_ID = 3;                          // 使うマーカーの ID は、0 から ARUCO_MAX_ID − 1 まで
+const int aruco_model_of_id[ARUCO_MAX_ID] = {0, 2, 3};   // マーカーの ID ごとの、出す CG の番号（0 : レゴの人形、1 : 壁、2 : サンタ、3 : トナカイとそり）
 const double aruco_marker_size = 3.0;                // マーカーの黒い枠の、1 辺の長さ [cm]
 const int ARUCO_MISS_LIMIT = 8;                      // マーカーを見失っても、この回数までは、直前の位置に CG を出し続ける（ちらつきを防ぐ）
 struct ArucoPose {
@@ -101,7 +102,7 @@ atomic<bool> fixRequest(false);          // Enter キーが押されたことを
 Mat K, dist;                             // カメラ行列と、ゆがみの係数
 Trackbar colorOrigin, colorOthers, colorTarget;   // 色の範囲（バーは出さない。値だけを使う）
 bool hasTargetColor = false;             // 対象の色を、読み込めたか
-GLMmodel* models[2]{};                   // CG（[0] : レゴの人形、[1] : 壁）
+GLMmodel* models[4]{};                   // CG（[0] : レゴの人形、[1] : 壁、[2] : サンタ、[3] : トナカイとそり）
 
 // ---- 視点（display() と、キー・マウスの関数が使う） ----
 int viewCamera = -1;                                                // −1 : 自由に動かせる視点、0 : カメラの視点（AR）。v キーで切りかえる
@@ -260,7 +261,7 @@ void measure()
 // CG を描く。光を当てて、立体に見えるようにする
 void drawModel(int number)
 {
-    if (number < 0 || number >= 2 || !models[number]) return;
+    if (number < 0 || number >= 4 || !models[number]) return;
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
     GLfloat light[] = {0.3f, -0.5f, 1.0f, 0.0f};
@@ -443,6 +444,13 @@ int main(int argc, char* argv[])
     loadOBJ(models[1], "../common_data/CG_objects/wall.obj");
     glmScale(models[1], 4.01);
     glmTranslateModel(models[1], 0.0f, 0.0f, 2.005f);
+    // サンタは、帽子のぶんだけ背が高い（高さ 5 cm ほど。体の大きさは、レゴの人形と同じ）。トナカイとそりは、前後の長さが 8.4 cm
+    loadOBJ(models[2], "../common_data/CG_objects/santa.obj");
+    glmScale(models[2], 4.97);
+    glmTranslateModel(models[2], 0.0f, 0.0f, 2.485f);
+    loadOBJ(models[3], "../common_data/CG_objects/reindeer_sleigh.obj");
+    glmScale(models[3], 8.4);
+    glmTranslateModel(models[3], 0.0f, 0.0f, 2.11f);
 
     app_gl.run();                                  // 描画のくり返しに入る（ここからは、戻らない）
     return 0;
