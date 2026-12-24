@@ -1,5 +1,5 @@
 // ============================================================
-// day3_5_3d_viewer — 付録 : 2 台のカメラで測った対象の位置を、3D で見る（3 日目 #6）
+// day3_5_3d_playground — 付録 : 2 台のカメラで測った対象の位置を、3D で見る（3 日目 #6）
 //
 // 自由に遊ぶためのプログラムである。空白はなく、そのまま動く。どこを書きかえてもよい。
 // day3_4_ar_playground（カメラ 1 台）と対になる、カメラ 2 台の付録である。3D 表示の見た目・視点の操作・プログラムの作りは、2 つでそろえてある。
@@ -459,7 +459,7 @@ int main(int argc, char* argv[])
 
     app_gl.setDisplayFunction(display);            // 描画の関数を登録する
     app_gl.init(argc, argv);                       // ウィンドウを作る
-    glutSetWindowTitle("day3_5_3d_viewer");
+    glutSetWindowTitle("day3_5_3d_playground");
     glutKeyboardFunc(keyboard);                    // キーとマウスの関数を登録する（共通の部品のものと、入れ替える）
     glutSpecialFunc(specialKey);
     glutMouseFunc(mouseButton);
