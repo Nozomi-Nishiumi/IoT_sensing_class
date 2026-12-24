@@ -1,8 +1,8 @@
 // ============================================================
-// day3_4_ar_playground — ボーナス : PnP 法で、現実の映像に CG を重ねる（3 日目 #5）
+// day3_4_ar_playground — 付録 : PnP 法で、現実の映像に CG を重ねる（3 日目 #5）
 //
 // 自由に遊ぶためのプログラムである。空白はなく、そのまま動く。どこを書きかえてもよい。
-// day3_5_3d_viewer（カメラ 2 台）と対になる、カメラ 1 台のボーナスである。3D 表示の見た目・視点の操作・プログラムの作りは、2 つでそろえてある。
+// day3_5_3d_viewer（カメラ 2 台）と対になる、カメラ 1 台の付録である。3D 表示の見た目・視点の操作・プログラムの作りは、2 つでそろえてある。
 // カメラの位置と向きの求め方は、day3_2_pnp と同じ（シートの 4 個のマーカーから、PnP 法で求める）。
 //
 // 用意するもの
@@ -13,7 +13,7 @@
 //     ちがう大きさのマーカーを使うときは、黒い枠の 1 辺の長さ [cm] を aruco_marker_size に書く。
 //
 // 使い方
-//   1. 実行すると、3D 表示のウィンドウが開く。左下に、カメラの画像が出る。
+//   1. 実行すると、3D 表示のウィンドウが開く。左上に、カメラの画像が出る。文字（状態や、キーの案内）は、左下に出る。
 //   2. マーカーが 4 個見つかると（画像に黄色の丸が 4 個付く）、3D 表示に、カメラ（紫の四角すい）が出る。
 //   3. ArUco マーカーを写すと、その上に、レゴの人形が立つ。マーカーを動かしたり傾けたりすると、人形も一緒に動く。
 //   4. v キーで、カメラの視点に切りかえる。カメラの映像の上に、人形が重なる（AR）。
@@ -303,30 +303,33 @@ void drawScene(const Result& r, bool cameraView)
     }
 }
 
-// 画面の左下に、カメラの画像を置き、左上に、文字を書く
+// 画面の左上に、カメラの画像を置き、左下に、文字を書く
 void drawOverlay(const Result& r)
 {
     int height = glutGet(GLUT_WINDOW_HEIGHT);
     if (!r.image.empty()) {
-        double w = 256, h = w * r.image.rows / r.image.cols;
-        drawImage2D(cameraTexture[0], 10, 10, w, h);
-        glColor3d(1, 0, 1);
-        drawText2D(10, 10 + h + 8, string("camera") + (viewCamera == 0 ? "  (view)" : ""));
+        double h = 300, w = h * r.image.cols / r.image.rows;   // 高さ 300 画素（配布環境の 07 と同じ大きさ・同じ場所）
+        drawImage2D(cameraTexture[0], 0, height - h, w, h);
     }
-    glColor3d(1, 1, 1);
-    string viewName = (viewCamera < 0) ? "free view" : "camera view (AR)";
-    drawText2D(12, height - 26, viewName + (r.fixed ? "    camera: fixed (Enter: release)" : "    camera: not fixed (Enter: fix)"));
+    // 文字は、下の行から順に書く
+    double y = 14;
+    glColor3d(0.6, 0.6, 0.6);
+    drawText2D(12, y, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   f: figure on target   ESC: quit");
+    y += 26;
     glColor3d(1, 1, 0);
     string found;
     for (int id = 0; id < ARUCO_MAX_ID; id++) {
         if (r.aruco[id].found) found += format("   id %d (%.1f, %.1f, %.1f)", id, r.aruco[id].pos.x, r.aruco[id].pos.y, r.aruco[id].pos.z);
     }
-    drawText2D(12, height - 52, "ArUco:" + (found.empty() ? string(" not found") : found));
-    glColor3d(0.6, 0.6, 0.6);
-    drawText2D(12, height - 78, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   f: figure on target   ESC: quit");
+    drawText2D(12, y, "ArUco:" + (found.empty() ? string(" not found") : found));
+    y += 26;
+    glColor3d(1, 1, 1);
+    string viewName = (viewCamera < 0) ? "free view" : "camera view (AR)";
+    drawText2D(12, y, viewName + (r.fixed ? "    camera: fixed (Enter: release)" : "    camera: not fixed (Enter: fix)"));
+    y += 26;
     if (viewCamera == 0 && !r.solved) {
         glColor3d(1, 0.4, 0.4);
-        drawText2D(12, height - 104, "camera: position not found (show 4 markers)");
+        drawText2D(12, y, "camera: position not found (show 4 markers)");
     }
 }
 

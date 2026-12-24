@@ -1,8 +1,8 @@
 // ============================================================
-// day3_5_3d_viewer — ボーナス : 2 台のカメラで測った対象の位置を、3D で見る（3 日目 #6）
+// day3_5_3d_viewer — 付録 : 2 台のカメラで測った対象の位置を、3D で見る（3 日目 #6）
 //
 // 自由に遊ぶためのプログラムである。空白はなく、そのまま動く。どこを書きかえてもよい。
-// day3_4_ar_playground（カメラ 1 台）と対になる、カメラ 2 台のボーナスである。3D 表示の見た目・視点の操作・プログラムの作りは、2 つでそろえてある。
+// day3_4_ar_playground（カメラ 1 台）と対になる、カメラ 2 台の付録である。3D 表示の見た目・視点の操作・プログラムの作りは、2 つでそろえてある。
 // 計測のしかたは、day3_3_two_cameras と同じ（2 台のカメラの光線が、最も近づく所を、対象の位置にする）。
 // 結果を、OpenGL の 3D 表示に描く。視点を自由に動かして、カメラ・光線・対象の位置関係を、いろいろな向きから見られる。
 // カメラの視点に切りかえると、実際の映像の上に、同じ 3D の図が重なる（AR）。対象の速さと、動いた長さも表示する。
@@ -14,7 +14,7 @@
 //     このプログラムには、色のバーがない。色を調整し直すときは、day3_3_two_cameras を実行する。
 //
 // 使い方
-//   1. 実行すると、3D 表示のウィンドウが開く。左下に、2 台のカメラの画像が出る。
+//   1. 実行すると、3D 表示のウィンドウが開く。左上に、2 台のカメラの画像が出る（左がカメラ 0、右がカメラ 1）。文字（状態や数字、キーの案内）は、左下に出る。
 //   2. 2 台とも、マーカーが 4 個見つかると（画像に黄色の丸が 4 個付く）、3D 表示に、カメラ（紫と水色の四角すい）が出る。
 //   3. Enter キーで、カメラを固定する（day3_3_two_cameras と同じ。固定したあとは、マーカーが隠れてもよい）。
 //      もう一度 Enter キーを押すと、解除される。解除している間は、1 コマごとに、カメラの位置と向きを求め直すので、
@@ -42,7 +42,7 @@
 //   赤い線         : 2 本の光線の、すれ違い（最も近づく 2 点を結んだ線）。短いほど、結果を信用できる。
 //   黄色の線       : 対象の軌跡（最近の 300 点）。
 //
-// 速さと、動いた長さ（画面の左上に出る）
+// 速さと、動いた長さ（画面の左下に出る）
 //   speed : 対象の速さ [cm/s]。いまの位置と、約 0.5 秒前の位置との間の長さを、その間の時間で割ったもの。
 //   path  : 対象が動いた長さ [cm]。前に数えた位置から 0.5 cm 以上離れるたびに、その長さを足していく
 //           （止まっているときの、位置の細かいゆれを、数えないため）。c キーで、0 に戻る。
@@ -291,31 +291,37 @@ void drawScene(const Result& r, int skip)
     }
 }
 
-// 画面の左下に、2 台のカメラの画像を並べ、左上に、文字を書く
+// 画面の左上に、2 台のカメラの画像を並べ、左下に、文字を書く
 void drawOverlay(const Result& r)
 {
     int height = glutGet(GLUT_WINDOW_HEIGHT);
     for (int c = 0; c < 2; c++) {
         if (r.image[c].empty()) continue;
-        double w = 256, h = w * r.image[c].rows / r.image[c].cols, x = 10 + c * (w + 10);
-        drawImage2D(cameraTexture[c], x, 10, w, h);
+        double h = 225, w = h * r.image[c].cols / r.image[c].rows, x = c * (w + 6);   // 左上から、カメラ 0・カメラ 1 の順に並べる（day3_4_ar_playground と同じ場所）
+        drawImage2D(cameraTexture[c], x, height - h, w, h);
         if (c == 0) glColor3d(1, 0, 1); else glColor3d(0, 1, 1);
-        drawText2D(x, 10 + h + 8, "camera " + to_string(c) + (c == viewCamera ? "  (view)" : ""));
+        drawText2D(x + 6, height - h - 22, "camera " + to_string(c) + (c == viewCamera ? "  (view)" : ""));
+    }
+    // 文字は、下の行から順に書く
+    double y = 14;
+    glColor3d(0.6, 0.6, 0.6);
+    drawText2D(12, y, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   t: trail   c: clear   ESC: quit");
+    y += 26;
+    glColor3d(1, 0.85, 0);
+    drawText2D(12, y, format("speed=%.1f cm/s    path=%.1f cm", speed, pathLength));
+    y += 26;
+    if (r.hasPoint) {
+        glColor3d(1, 1, 0);
+        drawText2D(12, y, format("target: x=%.1f  y=%.1f  z=%.1f cm    gap=%.2f cm", r.point.x, r.point.y, r.point.z, r.gap));
+        y += 26;
     }
     glColor3d(1, 1, 1);
     string viewName = (viewCamera < 0) ? "free view" : format("camera %d view (AR)", viewCamera);
-    drawText2D(12, height - 26, viewName + (r.fixed ? "    cameras: fixed (Enter: release)" : "    cameras: not fixed (Enter: fix)"));
-    if (r.hasPoint) {
-        glColor3d(1, 1, 0);
-        drawText2D(12, height - 52, format("target: x=%.1f  y=%.1f  z=%.1f cm    gap=%.2f cm", r.point.x, r.point.y, r.point.z, r.gap));
-    }
-    glColor3d(1, 0.85, 0);
-    drawText2D(12, height - 78, format("speed=%.1f cm/s    path=%.1f cm", speed, pathLength));
-    glColor3d(0.6, 0.6, 0.6);
-    drawText2D(12, height - 104, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   t: trail   c: clear   ESC: quit");
+    drawText2D(12, y, viewName + (r.fixed ? "    cameras: fixed (Enter: release)" : "    cameras: not fixed (Enter: fix)"));
+    y += 26;
     if (viewCamera >= 0 && !r.solved[viewCamera]) {
         glColor3d(1, 0.4, 0.4);
-        drawText2D(12, height - 130, format("camera %d: position not found (show 4 markers)", viewCamera));
+        drawText2D(12, y, format("camera %d: position not found (show 4 markers)", viewCamera));
     }
 }
 
