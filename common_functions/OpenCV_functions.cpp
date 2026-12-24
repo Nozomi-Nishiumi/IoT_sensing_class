@@ -282,10 +282,10 @@ vector<Point2f> get_N_targetpoints(Mat& proc, int n){
     // 上位 n 個に切り捨て（コンテツが n 未満の場合は増やさない）
     if ((int)contours.size() > n) contours.resize(n);
 
-    // 重心取得（空輪郭はスキップ → 検出0件なら空ベクタを返す）
+    // 重心取得（空の輪郭と、面積が 0 の輪郭はスキップ → 検出0件なら空ベクタを返す）
     vector<Point2f> centers;
     for (int i = 0; i < (int)contours.size(); i++) {
-        if (contours[i].empty()) continue;
+        if (contours[i].empty() || contourArea(contours[i]) <= 0) continue;   // 面積が 0 の輪郭（1 画素だけの点や、細い線）は、重心が決まらないので数えない
         centers.push_back(getContourCenter(contours[i]));
     }
     return centers;

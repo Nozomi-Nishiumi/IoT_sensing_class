@@ -50,7 +50,7 @@
 //   描き方を知りたいときは、関数の名前を選んで、右クリック →「定義へ移動」で、common_functions/world_views.cpp を開く。
 //   使い方は、world_views.hpp のはじめに、まとめてある。
 //   左 : 真上から見た図。右が x、上が y（奥）。
-//   右 : 横から見た図。x の向き（右）から見る。右が y（奥）、上が z（高さ）。
+//   右 : 正面から見た図。y の小さい側（手前）から見る。右が x、上が z（高さ）。
 //   どちらも、1 cm を 4 画素で描く。真上から見た図の、暗い灰色の格子は、10 cm ごとである。
 //   白い線がマーカーの正方形、矢印が世界座標の軸（x が赤、y が緑、z が明るい青）。
 //   オレンジと黄緑の丸が、参照点（手順 3 に書いた、マーカーの中心。オレンジが原点）。真上から見た図には、座標 [cm] を書く。
@@ -169,15 +169,15 @@ int main()
         // }
         //// ---- 手順 4 ここまで ----
 
-        //// 手順 5: カメラの位置と向きを、別の視点から見た図に描く（左が真上から、右が横から見た図）。
+        //// 手順 5: カメラの位置と向きを、別の視点から見た図に描く（左が真上から、右が正面から見た図）。
         ////         図は、共通の関数で描く（描き方は、common_functions/world_views.cpp にある）。
-        ////         OpenCV の circle や line と同じで、描き込む画像（views）を、1 つ目に渡す。"side" は、右の図を、横から見た図にする指定
+        ////         OpenCV の circle や line と同じで、描き込む画像（views）を、1 つ目に渡す。"front" は、右の図を、正面から見た図にする指定
         //// ---- 手順 5 ここから ----
-        // Mat views = makeWorldViews("side");                  // 図を用意する（格子・面・マーカーの正方形・世界座標の軸までが描かれる）
+        // Mat views = makeWorldViews("front");                 // 図を用意する（格子・面・マーカーの正方形・世界座標の軸までが描かれる）
         // Scalar cameraColor(255, 0, 255);                     // カメラを描く色（紫）
-        // drawReferencePoints(views, "side", objectPoints);    // 参照点（手順 3 の objectPoints）
+        // drawReferencePoints(views, "front", objectPoints);   // 参照点（手順 3 の objectPoints）
         // if (solved) {
-        //     drawCamera(views, "side", position, R, K, image.size(), cameraColor);   // カメラの位置・向き・視野
+        //     drawCamera(views, "front", position, R, K, image.size(), cameraColor);   // カメラの位置・向き・視野
         // }
         // imshow("views", views);
         //// ---- 手順 5 ここまで ----
@@ -200,7 +200,7 @@ int main()
         //     undistortPoints(target, corrected, K, dist, noArray(), K);
         //     Mat inCamera = K.inv() * Mat(Vec3d(corrected[0].x, corrected[0].y, 1));   // カメラ座標での、光線の向き
         //     Mat direction = ____ * inCamera;               // ← ____ に、カメラ座標の向きを、世界座標の向きに直す行列を書く（向きには、平行移動は関係しない）
-        //     drawRay(views, "side", position, direction, cameraColor);   // カメラの位置から、direction の向きへ伸びる線
+        //     drawRay(views, "front", position, direction, cameraColor);  // カメラの位置から、direction の向きへ伸びる線
         // }
         // imshow("views", views);                                       // 光線を描き足したので、もう一度表示する
         //// ---- 手順 6 ここまで ----
