@@ -104,8 +104,8 @@ int main()
 {
     // 手順 1: 2 台のカメラに接続する（かっこの中が、カメラの番号）。カメラごとに、較正の結果（カメラ行列 K と、ゆがみの係数）を読み込む
     VideoCapture cap[2];
-    cap[0].open(0);
-    cap[1].open(1);
+    cap[0].open(____);   // ← ____ に、カメラ 0 にするカメラの番号を書く（番号が分からないときは、_cam_detecter で調べる）
+    ____;     // ← ____ に、上の行にならって、カメラ 1 に接続する文を書く（番号は、カメラ 0 とは別のもの）
     string files[2] = { "../day3_1_calibration/output/camera.yml", "../day3_1_calibration/output/camera_2.yml" };
     Mat K[2], dist[2];   // カメラ行列と、ゆがみの係数
     for (int c = 0; c < 2; c++) {
