@@ -186,7 +186,10 @@ void measure()
             vector<Point2f> markers = get_N_targetpoints(maskOrigin, 1);
             vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);
             markers.insert(markers.end(), others.begin(), others.end());
-            for (Point2f m : markers) circle(view, m, 8, {0, 255, 255}, 2);
+            for (int i = 0; i < (int)markers.size(); i++) {             // 丸の色は、day3_2_pnp の色のバーの輪郭と同じ色（先頭が原点のマーカー）
+                bool isOrigin = (i + (int)others.size() < (int)markers.size());
+                circle(view, markers[i], 8, isOrigin ? colorOrigin.lineColor() : colorOthers.lineColor(), 2);
+            }
             if (markers.size() == 4) {
                 vector<Point2f> imagePoints = sortClockwise(markers);
                 solved = solvePnP(objectPoints, imagePoints, K, dist, rvec, tvec);
@@ -203,7 +206,7 @@ void measure()
         if (hasTargetColor) {
             Mat maskTarget = maskOf(hsv, colorTarget);
             vector<Point2f> target = get_N_targetpoints(maskTarget, 1);
-            if (target.size() == 1) circle(view, target[0], 12, {255, 0, 255}, 2);
+            if (target.size() == 1) circle(view, target[0], 12, colorTarget.lineColor(), 2);
             if (solved && target.size() == 1) {
                 vector<Point2f> corrected;
                 undistortPoints(target, corrected, K, dist, noArray(), K);

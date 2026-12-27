@@ -186,7 +186,10 @@ void measure()
                 vector<Point2f> markers = get_N_targetpoints(maskOrigin, 1);
                 vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);
                 markers.insert(markers.end(), others.begin(), others.end());
-                for (Point2f m : markers) circle(view, m, 8, {0, 255, 255}, 2);
+                for (int i = 0; i < (int)markers.size(); i++) {         // 丸の色は、day3_3_two_cameras の色のバーの輪郭と同じ色（先頭が原点のマーカー）
+                    bool isOrigin = (i + (int)others.size() < (int)markers.size());
+                    circle(view, markers[i], 8, isOrigin ? colorOrigin[c].lineColor() : colorOthers[c].lineColor(), 2);
+                }
                 if (markers.size() == 4) {
                     vector<Point2f> imagePoints = sortClockwise(markers);
                     solved[c] = solvePnP(objectPoints, imagePoints, K[c], dist[c], rvec[c], tvec[c]);
@@ -202,7 +205,7 @@ void measure()
             // 対象を追跡して、光線の向きを求める
             Mat maskTarget = maskOf(hsv, colorTarget[c]);
             vector<Point2f> target = get_N_targetpoints(maskTarget, 1);
-            if (target.size() == 1) circle(view, target[0], 12, {255, 0, 255}, 2);
+            if (target.size() == 1) circle(view, target[0], 12, colorTarget[c].lineColor(), 2);
             if (solved[c] && target.size() == 1) {
                 vector<Point2f> corrected;
                 undistortPoints(target, corrected, K[c], dist[c], noArray(), K[c]);

@@ -42,8 +42,9 @@
 //   「origin」 : 原点のマーカーの色。
 //   「others」 : ほかの 3 個のマーカーの色。
 //   「target」 : 追跡する対象の色（手順 6）。
-//   見つかったマーカーに、黄色の丸が付く。4 個とも見つかると、番号（0 が原点。そこから時計回りに 1・2・3）が付く。
-//   見つかった対象には、紫の丸が付く（手順 6）。
+//   見つかったマーカーに、丸が付く。4 個とも見つかると、番号（0 が原点。そこから時計回りに 1・2・3）が付く。
+//   見つかった対象にも、丸が付く（手順 6）。
+//   丸と番号の色は、色のバーのウィンドウの輪郭と同じ色（origin・others・target のそれぞれで選んでいる範囲の色を、明るくしたもの）である。
 //
 // 別の視点から見た図（手順 5・6。「views」ウィンドウ。背景は黒）
 //   図は、共通の関数（makeWorldViews・drawReferencePoints・drawCamera・drawRay）で描く。
@@ -129,13 +130,14 @@ int main()
         // vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);   // ほかのマーカー（面積の大きい順に 3 個）
         // markers.insert(markers.end(), others.begin(), others.end());   // 原点を先頭にして、1 つにまとめる
         // for (int i = 0; i < (int)markers.size(); i++) {
-        //     circle(view, markers[i], 8, {0, 255, 255}, 2);             // 見つけたマーカーに、黄色の丸を付ける
+        //     bool isOrigin = (i + (int)others.size() < (int)markers.size());   // 先頭の（markers の数 − others の数）個が、原点のマーカー
+        //     circle(view, markers[i], 8, isOrigin ? barOrigin.lineColor() : barOthers.lineColor(), 2);   // 見つけたマーカーに、色のバーの輪郭と同じ色の丸を付ける
         // }
         // vector<Point2f> imagePoints;                                   // マーカーの中心の、画像の上での位置（4 個そろったときだけ入れる）
         // if (markers.size() == 4) {
         //     imagePoints = sortClockwise(markers);                      // 原点を先頭にして、時計回りの順に並べる（共通の関数）
         //     for (int i = 0; i < 4; i++) {
-        //         putText(view, to_string(i), imagePoints[i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, {0, 255, 255}, 2);
+        //         putText(view, to_string(i), imagePoints[i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, (i == 0) ? barOrigin.lineColor() : barOthers.lineColor(), 2);   // 番号も、丸と同じ色
         //     }
         // }
         //// ---- 手順 2 ここまで ----
@@ -193,7 +195,7 @@ int main()
         //            barTarget.ch2_min, barTarget.ch2_max);
         // vector<Point2f> target = get_N_targetpoints(maskTarget, 1);   // 対象の、画像の上での位置 [画素]（面積が最大の輪郭の重心）
         // if (target.size() == 1) {
-        //     circle(view, target[0], 12, cameraColor, 2);              // 見つけた対象に、紫の丸を付ける
+        //     circle(view, target[0], 12, barTarget.lineColor(), 2);    // 見つけた対象に、色のバー「target」の輪郭と同じ色の丸を付ける
         // }
         // if (solved && target.size() == 1) {
         //     vector<Point2f> corrected;                                // レンズのゆがみによるずれを、取り除いた位置 [画素]

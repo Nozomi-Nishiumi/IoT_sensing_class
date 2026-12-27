@@ -70,18 +70,21 @@
 //   「origin」 : 原点のマーカーの色（手順 2）。
 //   「others」 : ほかの 3 個のマーカーの色（手順 2）。
 //   「target」 : 測る対象の色（手順 6）。
+//   バーの帯には、その値の色が付く（H は色相、S はあざやかさ、V は明るさ）。選んでいる範囲は明るく、範囲の外は暗く表示される。
+//   ウィンドウの右側には、そのカメラの画像が出て、それぞれのバーの範囲に入った所が、すべて輪郭で囲まれる。
+//   輪郭の色は、そのバーで選んでいる範囲の色の平均を、いちばん明るくしたものである（範囲が広いと、白に近づく）。同じ所を 2 つ以上のバーが拾ったときは、最後に動かしたバーの輪郭が手前になる。
+//   目的のマーカーだけが囲まれ、ほかの物が囲まれなくなるように、範囲をせばめる。
 //   「color_camera1」の上にある「copy camera0」の四角をクリックすると、チェックが入り、カメラ 0 のバーの値が、カメラ 1 にそのまま写される。
 //   チェックがある間は、カメラ 0 のバーを動かすたびに、カメラ 1 も同じ値になる（カメラ 1 のバーは、動かせない）。
 //   もう一度クリックすると、チェックが外れ、そのときの値から、カメラ 1 だけを動かせる。はじめは、チェックが入っていない。
 //
 // カメラの画像（「camera0」「camera1」ウィンドウ）
-//   手順 2 : 見つかったマーカーに、黄色の丸と番号（固定している間は、出ない）。
+//   手順 2 : 見つかったマーカーに、丸と番号（固定している間は、出ない）。丸と番号の色は、色のバーのウィンドウの輪郭と同じ色。
 //   手順 3 : 面の上の 10 cm ごとの格子（灰色）と、世界座標の軸。左下に、固定しているかどうか。
 //            格子と軸が、2 台とも、シートの上にぴったり重なっていることを確かめてから、Enter キーで固定する。
 //   手順 4 : 左上に、そのカメラの位置 [cm]（赤い文字）。
-//   手順 6 : 見つかった対象に、そのカメラの色（紫か水色）の丸。
+//   手順 6 : 見つかった対象に、丸。丸の色は、色のバー「target」の輪郭と同じ色。
 //   手順 7 : カメラの位置の下に、求めた対象の位置 [cm] と、光線のすれ違いの幅（gap）[cm]（黄色の文字）。
-//            求めた位置を、画像に写し直した所に、黄色の十字。対象の中心に重なっていれば、計算は合っている。
 //
 // 別の視点から見た図（手順 5 〜 7。「views」ウィンドウ。day3_2_pnp と同じ、common_functions/world_views.cpp の関数で描く）
 //   左 : 真上から見た図。右が x、上が y（奥）。
@@ -178,12 +181,13 @@ int main()
         //         vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);   // ほかのマーカー（面積の大きい順に 3 個）
         //         markers.insert(markers.end(), others.begin(), others.end());   // 原点を先頭にして、1 つにまとめる
         //         for (int i = 0; i < (int)markers.size(); i++) {
-        //             circle(view[c], markers[i], 8, {0, 255, 255}, 2);          // 見つけたマーカーに、黄色の丸を付ける
+        //             bool isOrigin = (i + (int)others.size() < (int)markers.size());   // 先頭の（markers の数 − others の数）個が、原点のマーカー
+        //             circle(view[c], markers[i], 8, isOrigin ? barOrigin.lineColor() : barOthers.lineColor(), 2);   // 見つけたマーカーに、色のバーの輪郭と同じ色の丸を付ける
         //         }
         //         if (markers.size() == 4) {
         //             imagePoints[c] = sortClockwise(markers);                   // 原点を先頭にして、時計回りの順に並べる（共通の関数）
         //             for (int i = 0; i < 4; i++) {
-        //                 putText(view[c], to_string(i), imagePoints[c][i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, {0, 255, 255}, 2);
+        //                 putText(view[c], to_string(i), imagePoints[c][i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, (i == 0) ? barOrigin.lineColor() : barOthers.lineColor(), 2);   // 番号も、丸と同じ色
         //             }
         //         }
         //     }
@@ -253,7 +257,7 @@ int main()
         //                barTarget.ch2_min, barTarget.ch2_max);
         //     vector<Point2f> target = get_N_targetpoints(maskTarget, 1);   // 対象の、画像の上での位置 [画素]（面積が最大の輪郭の重心）
         //     if (target.size() == 1) {
-        //         circle(view[c], target[0], 12, cameraColor[c], 2);        // 見つけた対象に、カメラの色の丸を付ける
+        //         circle(view[c], target[0], 12, barTarget.lineColor(), 2);   // 見つけた対象に、色のバー「target」の輪郭と同じ色の丸を付ける
         //     }
         //     if (solved[c] && target.size() == 1) {
         //         vector<Point2f> corrected;                                // レンズのゆがみによるずれを、取り除いた位置 [画素]
@@ -283,12 +287,6 @@ int main()
         //     for (int c = 0; c < 2; c++) {
         //         putText(view[c], format("target: x=%.1f  y=%.1f  z=%.1f", x, y, z), Point(10, 60), FONT_HERSHEY_SIMPLEX, 0.7, {0, 255, 255}, 2);
         //         putText(view[c], format("gap=%.2f cm", gap), Point(10, 90), FONT_HERSHEY_SIMPLEX, 0.7, {0, 255, 255}, 2);
-        //         // 確かめ : 求めた位置を、画像に写し直して、黄色の十字を描く（対象の中心に重なれば、合っている）。
-        //         //          projectPoints は、世界座標の点を、画像の上の位置 [画素] に写す関数（PnP と逆向きの計算）
-        //         vector<Point3d> worldPoint = { Point3d(x, y, z) };
-        //         vector<Point2d> projected;
-        //         projectPoints(worldPoint, rvec[c], tvec[c], K[c], dist[c], projected);
-        //         drawMarker(view[c], projected[0], {0, 255, 255}, MARKER_CROSS, 24, 2);
         //     }
         //     drawPoint(views, "front", point, {0, 255, 255}, "target");       // 図に、対象の位置（黄色の丸）を描く
         // }
@@ -297,6 +295,8 @@ int main()
 
         imshow("camera0", view[0]);      // 2 台のカメラの画像を表示する（ここは変えない）
         imshow("camera1", view[1]);
+        colorBarImage(0, image[0]);      // 色のバーのウィンドウの右側に、カメラの画像と、色の範囲に入った所の輪郭を出す（ここは変えない）
+        colorBarImage(1, image[1]);
         int key = waitKey(1);
         if (key == 27) break;            // ESC キーで終了
         if (key == 13) {                 // Enter キーで、カメラの固定と解除を切り替える（固定できるのは、2 台とも回転と平行移動が求まっているときだけ）

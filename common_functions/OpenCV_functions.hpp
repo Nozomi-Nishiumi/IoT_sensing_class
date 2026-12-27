@@ -7,6 +7,9 @@
 using namespace std;
 using namespace cv;
 
+// バーで範囲を決める画像の、色の表し方。バーの帯の色と、行の名前（H・S・V か、B・G・R）が、これに合わせて変わる
+enum class BarColor { HSV, BGR };
+
 class ColorPanel;   // カメラごとに、色のバーを 1 つのウィンドウにまとめたもの（colorBar(name, camera) が使う）
 
 class Trackbar {
@@ -25,6 +28,13 @@ public:
 
     // 上限値（HSVなら 180,255,255 など）
     void setMaxValues(int ch0_max_val_, int ch1_max_val_, int ch2_max_val_);
+    // バーで範囲を決める画像の、色の表し方（HSV か BGR）。指定しなければ HSV。createTrackbar() の前に呼ぶ
+    void setColorSpace(BarColor space_);
+    // 選んでいる範囲の色の、平均（B, G, R の順）。範囲の中の色を、すべて BGR に直してから平均する
+    cv::Scalar meanColor() const;
+    // 色のウィンドウの輪郭の色（B, G, R の順）。meanColor() の色を、色合いを変えずに、いちばん明るくしたもの
+    // （B・G・R のうち最大のものが 255 になるように、同じ倍率を掛ける）。カメラの画像に付ける丸などを、輪郭と同じ色にするときに使う
+    cv::Scalar lineColor() const;
     // パネルを表示する倍率（1 でもとの大きさ。0.7 なら、縦・横とも 0.7 倍に縮めて表示する）。createTrackbar() の前に呼ぶ
     void setPanelZoom(double zoom_);
 
@@ -53,10 +63,10 @@ private:
     void setupTrackbars();          // 引数なし。name をそのまま使う
 
     // 調整用のパネル（1 本のバーに min と max の 2 つのつまみを置く。自前で描画し、マウスで操作する）
-    static void onMouse(int event, int x, int y, int flags, void* userdata);
     bool handleMouse(int event, int x, int y, int flags); // 値が変わったら true
     cv::Mat renderPanel() const;                          // パネルの画像を作る
     cv::Mat shownPanel() const;                           // パネルの画像を、表示する倍率に合わせたもの
+    BarColor space = BarColor::HSV;                       // 色の表し方
     double panelZoom = 1.0;                               // パネルを表示する倍率
     int  dragRow = -1;     // ドラッグ中の行（0〜2: ch0〜ch2、3: N）。-1 はドラッグしていない
     bool dragMax = false;  // ドラッグ中のつまみが max 側なら true
@@ -118,10 +128,15 @@ public:
 
 void colorRange(Mat src, Mat &dst, int a, int b, int c, int d, int e, int f, bool and_or=1);
 
-// 色の範囲を決めるバー（H・S・V の 3 本）を、name という名前のウィンドウに用意して返す。
+// 色の範囲を決めるバー（H・S・V の 3 本）を用意して返す。バーは、"color" という名前の 1 つのウィンドウに、呼ばれた順に、縦に並ぶ（それぞれの上に name が出る）。
 // はじめて呼ばれたときに作り、2 回目からは同じものを返す。くり返しの中で、毎回呼んでよい。
 // パネルは、小さめ（0.7 倍）に表示する。バーの値は output/name.yml に保存され、次に起動したときも使われる。
-Trackbar& colorBar(const std::string& name);
+// space は、範囲を決める画像の色の表し方。書かなければ HSV（上限は 180・255・255）。BGR の画像に使うときは、BarColor::BGR と書く（上限は 3 本とも 255）。
+// バーの帯には、その値の色が付く。選んでいる範囲は明るく、範囲の外は暗く表示される。
+// ウィンドウの右側には、このバーの値で colorRange() を呼んだときの画像が出て、それぞれのバーの範囲に入った所が、すべて輪郭で囲まれる。
+// （colorRange() が、渡された範囲と同じ値のバーをさがして、そのウィンドウに画像を知らせる。Trackbar::createTrackbar() で作ったウィンドウも同じ。）
+// 輪郭の色は、そのバーで選んでいる範囲の色の平均（meanColor()）を、色合いを変えずに、いちばん明るくしたもの（lineColor()）。最後に動かしたバーの輪郭が、いちばん手前に描かれる。
+Trackbar& colorBar(const std::string& name, BarColor space = BarColor::HSV);
 
 // カメラごとの、色の範囲を決めるバーを返す（2 台のカメラで、色の範囲を別々に決めたいときに使う）。
 // camera 番のカメラのバーは、"color_camera0" のような名前の 1 つのウィンドウに、呼ばれた順に、縦に並ぶ（それぞれの上に name が出る）。
@@ -130,7 +145,15 @@ Trackbar& colorBar(const std::string& name);
 // クリックしてチェックを入れると、カメラ 0 のバーの値がそのまま写され、カメラ 0 のバーを動かすたびに、同じ値になる。
 // チェックがある間は、そのウィンドウのバーは動かせない。チェックを外すと、そのときの値から、別々に動かせる。
 // バーの値は output/camera0_name.yml のような名前で保存され、次に起動したときも使われる。
-Trackbar& colorBar(const std::string& name, int camera);
+// space は、上の colorBar(name) と同じ（書かなければ HSV）。
+Trackbar& colorBar(const std::string& name, int camera, BarColor space = BarColor::HSV);
+
+// colorBar(name, camera) で作ったウィンドウの右側に出す画像を、渡す。image は、camera 番のカメラから受け取った画像（BGR）。
+// くり返しの中で、1 コマごとに呼ぶ。そのカメラのバーがまだないときは、何もしない。
+// 2 台のカメラのバーが同じ値のとき、colorRange() からの知らせだけでは、どちらのカメラの画像かを区別できないので、これで渡す。
+// 輪郭は、範囲に入った所を、すべて描く（プログラムが使うのは、そのうちの面積の大きいものだけである）。
+void colorBarImage(int camera, const cv::Mat& image);
+
 
 // いまの日時を、「月日_時分秒」の形の文字列にして返す（例 : 12 月 10 日 15 時 30 分 45 秒なら "1210_153045"）
 std::string timeStamp();

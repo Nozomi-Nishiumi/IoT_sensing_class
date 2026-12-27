@@ -11,6 +11,9 @@ using namespace cv;
 
 
 
+// colorRange() が、この画像と、この範囲で呼ばれたことを、色のバーのウィンドウに知らせる（うしろで定義する）
+static void colorRangeUsed(const cv::Mat& src, int a, int b, int c, int d, int e, int f);
+
 void colorRange(Mat src, Mat &dst, int a, int b, int c, int d, int e, int f,bool and_or){
 
     Mat hue, hue1, hue2, saturation,saturation1,saturation2, value,value1,value2, hue_saturation;
@@ -49,6 +52,9 @@ void colorRange(Mat src, Mat &dst, int a, int b, int c, int d, int e, int f,bool
         bitwise_or(hue, saturation, hue_saturation);
         bitwise_or(hue_saturation, value, dst);
     }
+
+    // この範囲を決めているバーのウィンドウがあれば、その右側に、この画像と、範囲に入った所の輪郭を出す
+    colorRangeUsed(src, a, b, c, d, e, f);
 
 
 //    Mat dummy;
@@ -628,8 +634,8 @@ const int PANEL_W   = 640;  // パネルの幅
 const int ROW_H     = 80;   // 1 行の高さ（ch0, ch1, ch2, N の 4 行）
 const int BAR_X0    = 64;   // バーの左端
 const int BAR_X1    = 600;  // バーの右端
-const int BAR_TOP   = 36;   // 行の上端からバーの上端まで
-const int BAR_BOTTOM= 46;   // 行の上端からバーの下端まで
+const int BAR_TOP   = 30;   // 行の上端からバーの上端まで
+const int BAR_BOTTOM= 48;   // 行の上端からバーの下端まで
 const int MARK      = 12;   // つまみ（三角形）の大きさ
 
 // 配色（暗い背景。値は B, G, R の順）
@@ -642,6 +648,17 @@ int valueToX(int v, int limit) {
 int xToValue(int x, int limit) {
     int v = cvRound((double)(x - BAR_X0) * limit / (BAR_X1 - BAR_X0));
     return std::clamp(v, 0, limit);
+}
+// v が、lo 〜 hi の範囲に入っているか（lo > hi のときは、「lo 以上」か「hi 以下」。colorRange() と同じ扱い）
+bool inBarRange(int v, int lo, int hi) {
+    return (lo <= hi) ? (lo <= v && v <= hi) : (v >= lo || v <= hi);
+}
+// lo 〜 hi の範囲に入る値を、step おきに並べる（両端は必ず入れる。lo > hi のときは、lo 〜 limit と 0 〜 hi）
+std::vector<int> barValues(int lo, int hi, int limit, int step) {
+    std::vector<int> v;
+    auto add = [&](int a, int b) { for (int x = a; x < b; x += step) v.push_back(x); v.push_back(b); };
+    if (lo <= hi) add(lo, hi); else { add(lo, limit); add(0, hi); }
+    return v;
 }
 // 文字を描いて、右端の x を返す
 int drawText(cv::Mat& img, const std::string& text, int x, int y, const cv::Scalar& color, double scale = 0.5) {
@@ -673,7 +690,8 @@ cv::Mat Trackbar::renderPanel() const {
         int limit = (r < 3) ? lim[r] : N_max_val;
         cv::Rect track(BAR_X0, y0 + BAR_TOP, BAR_X1 - BAR_X0, BAR_BOTTOM - BAR_TOP);
         cv::rectangle(img, track, COL_TRACK, cv::FILLED);
-        drawText(img, (r < 3) ? cv::format("ch%d", r) : "N", 10, y0 + BAR_BOTTOM, COL_TEXT);
+        const char* rowName[2][3] = { { "H", "S", "V" }, { "B", "G", "R" } };
+        drawText(img, (r < 3) ? rowName[space == BarColor::BGR][r] : "N", 10, y0 + BAR_BOTTOM - 3, COL_TEXT);
         drawText(img, "0", BAR_X0 - 14, y0 + BAR_BOTTOM, COL_TEXT, 0.4);
         drawText(img, std::to_string(limit), BAR_X1 + 8, y0 + BAR_BOTTOM, COL_TEXT, 0.4);
 
@@ -686,11 +704,34 @@ cv::Mat Trackbar::renderPanel() const {
         }
 
         int xlo = valueToX(lo[r], limit), xhi = valueToX(hi[r], limit);
+        // 帯に、その値の色を付ける。HSV のとき : H の帯は色相、S の帯と V の帯は、選んでいる色相の中央の色で、S・V だけを変えたもの。
+        //                           BGR のとき : その行の成分だけを変えた色（ほかの 2 つは 0）。
+        cv::Mat colors(1, BAR_X1 - BAR_X0, CV_8UC3);
+        for (int x = BAR_X0; x < BAR_X1; x++) {
+            int v = xToValue(x, limit);
+            cv::Vec3b c(0, 0, 0);
+            if (space == BarColor::BGR) {
+                c[r] = (uchar)v;
+            } else {
+                int hueCenter = (lo[0] <= hi[0]) ? (lo[0] + hi[0]) / 2 : ((lo[0] + hi[0] + 180) / 2) % 180;
+                int sTop = (lo[1] <= hi[1]) ? hi[1] : 255, vTop = (lo[2] <= hi[2]) ? hi[2] : 255;
+                c = (r == 0) ? cv::Vec3b(v % 180, 255, 255) : (r == 1) ? cv::Vec3b(hueCenter % 180, v, vTop) : cv::Vec3b(hueCenter % 180, sTop, v);
+            }
+            colors.at<cv::Vec3b>(0, x - BAR_X0) = c;
+        }
+        if (space == BarColor::HSV) cv::cvtColor(colors, colors, cv::COLOR_HSV2BGR);
+        for (int x = BAR_X0; x < BAR_X1; x++) {
+            cv::Vec3b c = colors.at<cv::Vec3b>(0, x - BAR_X0);
+            cv::Scalar color(c[0], c[1], c[2]);
+            if (!inBarRange(xToValue(x, limit), lo[r], hi[r])) color = color * 0.28 + cv::Scalar(24, 24, 24);   // 範囲の外は、暗くする
+            cv::line(img, cv::Point(x, y0 + BAR_TOP), cv::Point(x, y0 + BAR_BOTTOM - 1), color);
+        }
+        // 選んでいる範囲を、白い枠で囲む
         if (lo[r] <= hi[r]) { // 通常：min〜max
-            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP), cv::Point(xhi, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP - 1), cv::Point(xhi, y0 + BAR_BOTTOM), COL_TEXT, 1);
         } else {              // min > max：0〜max と min〜上限
-            cv::rectangle(img, cv::Point(BAR_X0, y0 + BAR_TOP), cv::Point(xhi, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
-            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP), cv::Point(BAR_X1 - 1, y0 + BAR_BOTTOM - 1), COL_SELECT, cv::FILLED);
+            cv::rectangle(img, cv::Point(BAR_X0, y0 + BAR_TOP - 1), cv::Point(xhi, y0 + BAR_BOTTOM), COL_TEXT, 1);
+            cv::rectangle(img, cv::Point(xlo, y0 + BAR_TOP - 1), cv::Point(BAR_X1 - 1, y0 + BAR_BOTTOM), COL_TEXT, 1);
         }
         drawMarker(img, cv::Point(xhi, y0 + BAR_TOP - 2), true, COL_MAX);      // max：バーの上
         drawMarker(img, cv::Point(xlo, y0 + BAR_BOTTOM + 1), false, COL_MIN);  // min：バーの下
@@ -733,6 +774,30 @@ bool Trackbar::handleMouse(int event, int x, int y, int flags) {
     return true;
 }
 
+void Trackbar::setColorSpace(BarColor space_) {
+    space = space_;
+}
+
+cv::Scalar Trackbar::meanColor() const {
+    std::vector<int> a = barValues(ch0_min, ch0_max, ch0_max_val, (space == BarColor::HSV) ? 2 : 8);
+    std::vector<int> b = barValues(ch1_min, ch1_max, ch1_max_val, 8);
+    std::vector<int> c = barValues(ch2_min, ch2_max, ch2_max_val, 8);
+    cv::Mat colors((int)(a.size() * b.size()), (int)c.size(), CV_8UC3);   // 範囲の中の色を、すき間をあけて並べる
+    for (int i = 0; i < (int)a.size(); i++)
+        for (int j = 0; j < (int)b.size(); j++)
+            for (int k = 0; k < (int)c.size(); k++)
+                colors.at<cv::Vec3b>(i * (int)b.size() + j, k) = cv::Vec3b((space == BarColor::HSV) ? a[i] % 180 : a[i], b[j], c[k]);
+    if (space == BarColor::HSV) cv::cvtColor(colors, colors, cv::COLOR_HSV2BGR);   // BGR に直してから、平均する
+    return cv::mean(colors);
+}
+
+cv::Scalar Trackbar::lineColor() const {
+    cv::Scalar c = meanColor();
+    double top = std::max({c[0], c[1], c[2]});
+    if (top <= 0) return cv::Scalar(255, 255, 255);
+    return cv::Scalar(c[0] * 255 / top, c[1] * 255 / top, c[2] * 255 / top);
+}
+
 void Trackbar::setPanelZoom(double zoom_) {
     panelZoom = (zoom_ > 0) ? zoom_ : 1.0;
 }
@@ -745,60 +810,54 @@ cv::Mat Trackbar::shownPanel() const {
     return small;
 }
 
-void Trackbar::onMouse(int event, int x, int y, int flags, void* userdata) {
-    auto* self = static_cast<Trackbar*>(userdata);
-    // 縮めて表示している場合は、もとの大きさでの位置に直してから調べる
-    if (self->handleMouse(event, cvRound(x / self->panelZoom), cvRound(y / self->panelZoom), flags)) {
-        cv::imshow(self->name, self->shownPanel());
-        self->saveToFile(); // 変更のたびに即保存
-    }
-}
-
-void Trackbar::setupTrackbars() {
-    cv::namedWindow(name, cv::WINDOW_AUTOSIZE);
-    cv::imshow(name, shownPanel());
-    cv::setMouseCallback(name, onMouse, this);
-}
-
-Trackbar& colorBar(const std::string& name) {
-    static std::map<std::string, Trackbar*> bars;   // 作ったバー（プログラムが終わるまで使い続けるので、解放しない）
-    auto it = bars.find(name);
-    if (it != bars.end()) return *it->second;
-    Trackbar* bar = new Trackbar();
-    bar->setName(name);
-    bar->setNMaxValue(0);          // 対象の数（N）のバーは出さない
-    bar->setPanelZoom(0.7);        // 小さめに表示する
-    bar->loadparameters();
-    bar->createTrackbar(name, 180, 255, 255);
-    bars[name] = bar;
-    return *bar;
-}
-
-// ---- カメラごとに、色のバーを 1 つのウィンドウにまとめたもの ----
-// 上から、見出しの行（カメラの名前と、「copy camera0」のチェックの欄）、バー（名前の行と、H・S・V の 3 本）を、縦に並べる。
+// ---- 色のバーのウィンドウ ----
+// 左側 : 上から、見出しの行（カメラの名前と、「copy camera0」のチェックの欄）、バー（名前の行と、3 本のバー）を、縦に並べる。
+//        バーが 1 つだけのウィンドウ（Trackbar::createTrackbar() で作ったもの）には、見出しの行と、名前の行は付けない。
+// 右側 : 範囲を決めている画像に、それぞれのバーの範囲に入った所の輪郭を重ねたもの（画像を受け取ったときだけ出る）。
 namespace {
 const int HEAD_H  = 40;            // 見出しの行の高さ
 const int TITLE_H = 30;            // バーの名前の行の高さ
-const int BLOCK_H = TITLE_H + ROW_H * 3;   // バー 1 つ分の高さ（名前の行と、3 本のバー）
+const int VIEW_W  = 640;           // 右側に出す画像の幅（これより大きい画像・小さい画像は、この幅に合わせる）
+const int VIEW_PAD = 10;           // 右側の画像のまわりの余白
+const int LEGEND_H = 26;           // 凡例の 1 行の高さ
 const cv::Rect CHECK_BOX(150, 10, 20, 20); // チェックの欄の四角
 const cv::Rect CHECK_AREA(140, 0, 220, HEAD_H);   // クリックを受け付ける範囲（四角と、右の文字）
+bool insidePanelCode = false;      // ウィンドウの側から colorRange() を呼んでいる間は true（知らせを、もう一度受け取らないようにする）
 }
 
 class ColorPanel {
 public:
     std::string window;                 // ウィンドウの名前
-    std::string label;                  // 見出しに出すカメラの名前
+    std::string label;                  // 見出しに出す名前（空なら、見出しの行を付けない）
+    bool showTitles = true;             // バーの名前の行を付けるか
+    bool imageGiven = false;            // colorBarImage() で画像を渡されたことがあるか（あれば、colorRange() からの知らせは使わない）
     std::vector<Trackbar*> bars;        // このウィンドウに並べるバー
     std::vector<std::string> titles;    // バーの名前
-    ColorPanel* source = nullptr;       // 値を写すもと（カメラ 0 のウィンドウ）。カメラ 0 では nullptr
+    std::vector<int> order;             // 輪郭を描く順（バーの番号）。最後に動かしたバーが、いちばんうしろ（＝いちばん手前に描かれる）
+    ColorPanel* source = nullptr;       // 値を写すもと（カメラ 0 のウィンドウ）。なければ nullptr
     std::vector<ColorPanel*> followers; // このウィンドウの値を写すことがあるウィンドウ
     bool copy = false;                  // チェックが入っていれば true
     double zoom = 0.7;                  // 表示する倍率
     int active = -1;                    // ドラッグ中のバーの番号。-1 はドラッグしていない
+    cv::Mat left;                       // 左側（バー）の画像。値が変わったときだけ作り直す
+    cv::Mat view;                       // 右側に出す画像（輪郭を描いたもの）。画像を受け取るまでは空
+    double lastDrawn = 0;               // colorRange() からの知らせで、最後に描き直した時刻 [秒]
 
-    cv::Mat render() const {
-        cv::Mat img(HEAD_H + BLOCK_H * (int)bars.size(), PANEL_W, CV_8UC3, COL_BG);
-        drawText(img, label, 10, 27, COL_TEXT, 0.65);
+    cv::Scalar contourColor(int i) const { return bars[i]->lineColor(); }   // i 番のバーの、輪郭の色
+
+    int headH() const { return label.empty() ? 0 : HEAD_H; }
+    int titleH() const { return showTitles ? TITLE_H : 0; }
+    int barH(int i) const { return ROW_H * ((bars[i]->N_max_val > 0) ? 4 : 3); }   // i 番のバーの高さ（N のバーがあれば 4 行）
+    int blockTop(int i) const {                                                    // i 番のバーの、名前の行の上端
+        int y = headH();
+        for (int k = 0; k < i; k++) y += titleH() + barH(k);
+        return y;
+    }
+
+    // 左側（見出しと、バー）を作り直す
+    void renderLeft() {
+        cv::Mat img(blockTop((int)bars.size()), PANEL_W, CV_8UC3, COL_BG);
+        if (headH() > 0) drawText(img, label, 10, 27, COL_TEXT, 0.65);
         if (source) {
             cv::rectangle(img, CHECK_BOX, COL_TEXT, 1, cv::LINE_AA);
             if (copy) {
@@ -808,24 +867,91 @@ public:
             drawText(img, "copy " + source->label, CHECK_BOX.x + 30, 26, COL_TEXT, 0.55);
         }
         for (int i = 0; i < (int)bars.size(); i++) {
-            int y0 = HEAD_H + BLOCK_H * i;
-            cv::line(img, cv::Point(0, y0), cv::Point(PANEL_W, y0), COL_TRACK, 1);
-            drawText(img, titles[i], 10, y0 + 22, COL_SELECT, 0.6);
-            cv::Mat area = img(cv::Rect(0, y0 + TITLE_H, PANEL_W, ROW_H * 3));
+            int y0 = blockTop(i);
+            if (showTitles) {
+                cv::line(img, cv::Point(0, y0), cv::Point(PANEL_W, y0), COL_TRACK, 1);
+                drawText(img, titles[i], 10, y0 + 22, COL_SELECT, 0.6);
+            }
+            cv::Mat area = img(cv::Rect(0, y0 + titleH(), PANEL_W, barH(i)));
             bars[i]->renderPanel().copyTo(area);
             if (copy) area.convertTo(area, -1, 0.45, 18);   // 写している間は、動かせないので、うすく描く
         }
-        return img;
+        left = img;
     }
 
-    void show() const {
+    void show() {
         if (bars.empty()) return;
-        cv::Mat img = render();
+        if (left.empty()) renderLeft();
+        cv::Mat img = left;
+        if (!view.empty()) {            // 右側に、画像と、凡例を並べる
+            int h = std::max(left.rows, VIEW_PAD * 2 + view.rows + LEGEND_H * (int)bars.size());
+            img = cv::Mat(h, PANEL_W + view.cols + VIEW_PAD * 2, CV_8UC3, COL_BG);
+            left.copyTo(img(cv::Rect(0, 0, left.cols, left.rows)));
+            cv::line(img, cv::Point(PANEL_W, 0), cv::Point(PANEL_W, h), COL_TRACK, 1);
+            view.copyTo(img(cv::Rect(PANEL_W + VIEW_PAD, VIEW_PAD, view.cols, view.rows)));
+            for (int i = 0; i < (int)bars.size(); i++) {   // 凡例 : 輪郭の色と、バーの名前
+                int y = VIEW_PAD + view.rows + LEGEND_H * i + 18;
+                cv::line(img, cv::Point(PANEL_W + VIEW_PAD + 4, y), cv::Point(PANEL_W + VIEW_PAD + 50, y), contourColor(i), 2, cv::LINE_AA);
+                drawText(img, titles[i], PANEL_W + VIEW_PAD + 62, y + 5, COL_TEXT, 0.55);
+            }
+        }
         if (zoom != 1.0) cv::resize(img, img, cv::Size(), zoom, zoom, zoom < 1 ? cv::INTER_AREA : cv::INTER_LINEAR);
         cv::imshow(window, img);
     }
 
-    // 値を写すもとのウィンドウの、同じ名前のバーの値を写す
+    // 画像を受け取り、それぞれのバーの範囲に入った所を、輪郭で囲んで、右側に出す。
+    // image は、BGR の画像。hsv は、それを HSV に直したもの（なければ空でよい）。
+    void setImage(cv::Mat image, cv::Mat hsv) {
+        if (bars.empty() || image.empty() || image.type() != CV_8UC3) return;
+        if (image.cols != VIEW_W) {     // 幅をそろえる（HSV の画像は、そろえたあとの画像から作り直す）
+            cv::resize(image, image, cv::Size(VIEW_W, std::max(1, VIEW_W * image.rows / image.cols)), 0, 0, cv::INTER_AREA);
+            hsv.release();
+        }
+        view = image.clone();
+        insidePanelCode = true;
+        for (int i : order) {           // 最後に動かしたバーを、最後に描く（いちばん手前になる）
+            const Trackbar& b = *bars[i];
+            cv::Mat src = image, mask;
+            if (b.space == BarColor::HSV) {
+                if (hsv.empty()) cv::cvtColor(image, hsv, cv::COLOR_BGR2HSV);
+                src = hsv;
+            }
+            colorRange(src, mask, b.ch0_min, b.ch0_max, b.ch1_min, b.ch1_max, b.ch2_min, b.ch2_max);
+            std::vector<std::vector<cv::Point>> contours;
+            cv::findContours(mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+            cv::drawContours(view, contours, -1, contourColor(i), 2, cv::LINE_AA);
+        }
+        insidePanelCode = false;
+        show();
+    }
+
+    // colorRange() が、src と、この範囲で呼ばれた。このウィンドウのバーの範囲と同じなら、src を右側に出す
+    void rangeUsed(const cv::Mat& src, int a, int b, int c, int d, int e, int f) {
+        if (imageGiven || src.type() != CV_8UC3) return;
+        const Trackbar* hit = nullptr;
+        for (const Trackbar* t : bars) {
+            if (t->ch0_min == a && t->ch0_max == b && t->ch1_min == c && t->ch1_max == d && t->ch2_min == e && t->ch2_max == f) hit = t;
+        }
+        if (!hit) return;
+        double now = (double)cv::getTickCount() / cv::getTickFrequency();
+        if (now - lastDrawn < 0.05) return;   // 1 コマの中で何度も呼ばれるので、描き直すのは、0.05 秒に 1 回まで
+        lastDrawn = now;
+        if (hit->space == BarColor::HSV) {    // src は HSV の画像。表示のために、BGR に直す
+            cv::Mat bgr;
+            cv::cvtColor(src, bgr, cv::COLOR_HSV2BGR);
+            setImage(bgr, src);
+        } else {
+            setImage(src, cv::Mat());
+        }
+    }
+
+    // i 番のバーを、輪郭を描く順のいちばんうしろに移す
+    void bringToFront(int i) {
+        order.erase(std::remove(order.begin(), order.end(), i), order.end());
+        order.push_back(i);
+    }
+
+    // 値を写すもとのウィンドウの、同じ名前のバーの値を写す。輪郭を描く順も、合わせる
     void copyFromSource() {
         if (!source) return;
         for (int i = 0; i < (int)bars.size(); i++) {
@@ -839,15 +965,28 @@ public:
                 to.saveToFile();
             }
         }
+        for (int j : source->order) {
+            for (int i = 0; i < (int)bars.size(); i++) {
+                if (titles[i] == source->titles[j]) bringToFront(i);
+            }
+        }
+        left.release();
+    }
+
+    // followers のうち、チェックが入っているものに、値を写す
+    void updateFollowers() {
+        for (ColorPanel* f : followers) {
+            if (f->copy) { f->copyFromSource(); f->show(); }
+        }
     }
 
     void add(Trackbar* bar, const std::string& title) {
         bars.push_back(bar);
         titles.push_back(title);
+        order.push_back((int)bars.size() - 1);
+        left.release();
         if (copy) copyFromSource();
-        for (ColorPanel* f : followers) {
-            if (f->copy) { f->copyFromSource(); f->show(); }
-        }
+        updateFollowers();
         show();
         cv::setMouseCallback(window, onMouse, this);
     }
@@ -857,24 +996,27 @@ public:
             copy = !copy;                 // チェックを入れる・外す
             if (copy) copyFromSource();
             active = -1;
+            left.release();
             show();
             return;
         }
         if (copy) return;                 // 写している間は、バーを動かせない
         if (event == cv::EVENT_LBUTTONDOWN) {
-            int i = (y - HEAD_H) / BLOCK_H;
-            int local = y - HEAD_H - BLOCK_H * i - TITLE_H;
-            active = (y >= HEAD_H && i < (int)bars.size() && local >= 0) ? i : -1;
+            active = -1;
+            for (int i = 0; i < (int)bars.size(); i++) {   // 押した所にあるバーをさがす（右側の画像の上や、名前の行では、何もしない）
+                int top = blockTop(i) + titleH();
+                if (x < PANEL_W && y >= top && y < top + barH(i)) active = i;
+            }
         }
         if (active < 0) return;
         int i = active;
         if (event == cv::EVENT_LBUTTONUP || (event == cv::EVENT_MOUSEMOVE && !(flags & cv::EVENT_FLAG_LBUTTON))) active = -1;
-        if (!bars[i]->handleMouse(event, x, y - HEAD_H - BLOCK_H * i - TITLE_H, flags)) return;
+        if (!bars[i]->handleMouse(event, x, y - blockTop(i) - titleH(), flags)) return;
         bars[i]->saveToFile();            // 変更のたびに保存する
+        bringToFront(i);                  // 動かしたバーの輪郭を、いちばん手前にする
+        left.release();
         show();
-        for (ColorPanel* f : followers) {
-            if (f->copy) { f->copyFromSource(); f->show(); }
-        }
+        updateFollowers();
     }
 
     static void onMouse(int event, int x, int y, int flags, void* userdata) {
@@ -883,20 +1025,64 @@ public:
     }
 };
 
-Trackbar& colorBar(const std::string& name, int camera) {
+namespace {
+// 作ったウィンドウ（プログラムが終わるまで使い続けるので、解放しない）。名前は、ウィンドウの名前
+std::map<std::string, ColorPanel*>& colorPanels() {
+    static std::map<std::string, ColorPanel*> panels;
+    return panels;
+}
+// window という名前のウィンドウ（なければ、create が true のときだけ作る）
+ColorPanel* colorPanelOf(const std::string& window, bool create) {
+    auto found = colorPanels().find(window);
+    if (found != colorPanels().end()) return found->second;
+    if (!create) return nullptr;
+    ColorPanel* panel = new ColorPanel();
+    panel->window = window;
+    colorPanels()[window] = panel;
+    return panel;
+}
+}
+
+static void colorRangeUsed(const cv::Mat& src, int a, int b, int c, int d, int e, int f) {
+    if (insidePanelCode) return;
+    for (auto& p : colorPanels()) p.second->rangeUsed(src, a, b, c, d, e, f);
+}
+
+// バーが 1 つだけのウィンドウを作る（見出しの行と、名前の行は付けない）
+void Trackbar::setupTrackbars() {
+    ColorPanel* panel = colorPanelOf(name, true);
+    if (!panel->bars.empty()) return;          // 同じ名前のウィンドウが、すでにある
+    panel->showTitles = false;
+    panel->zoom = panelZoom;
+    panel->add(this, name);
+}
+
+// name という名前のバーを、1 つのウィンドウ（"color"）に、呼ばれた順に、縦に並べる
+Trackbar& colorBar(const std::string& name, BarColor space) {
+    static std::map<std::string, Trackbar*> bars;   // 作ったバー（プログラムが終わるまで使い続けるので、解放しない）
+    auto it = bars.find(name);
+    if (it != bars.end()) return *it->second;
+    Trackbar* bar = new Trackbar();
+    bar->setName(name);            // 保存するファイルは output/name.yml
+    bar->setNMaxValue(0);          // 対象の数（N）のバーは出さない
+    bar->setColorSpace(space);
+    bar->setMaxValues((space == BarColor::HSV) ? 180 : 255, 255, 255);
+    if (space == BarColor::BGR) bar->ch0_max = 255;   // BGR のときの、はじめの範囲（保存した値があれば、次の行で読み込まれる）
+    bar->loadparameters();
+    bars[name] = bar;
+    colorPanelOf("color", true)->add(bar, name);
+    return *bar;
+}
+
+Trackbar& colorBar(const std::string& name, int camera, BarColor space) {
     static std::map<std::pair<int, std::string>, Trackbar*> bars;   // 作ったバー（プログラムが終わるまで使い続けるので、解放しない）
-    static std::map<int, ColorPanel*> panels;                       // カメラごとのウィンドウ
     auto it = bars.find({camera, name});
     if (it != bars.end()) return *it->second;
 
-    auto panelOf = [&](int c) {
-        auto found = panels.find(c);
-        if (found != panels.end()) return found->second;
-        ColorPanel* panel = new ColorPanel();
-        panel->label  = "camera" + std::to_string(c);
-        panel->window = "color_" + panel->label;
-        panels[c] = panel;
-        return panel;
+    auto panelOf = [](int c) {
+        ColorPanel* p = colorPanelOf("color_camera" + std::to_string(c), true);
+        p->label = "camera" + std::to_string(c);
+        return p;
     };
     ColorPanel* panel = panelOf(camera);
     if (camera != 0 && !panel->source) {      // カメラ 0 以外には、カメラ 0 の値を写すチェックの欄を付ける
@@ -907,7 +1093,9 @@ Trackbar& colorBar(const std::string& name, int camera) {
     Trackbar* bar = new Trackbar();
     bar->setName(panel->label + "_" + name);   // 保存するファイルは output/camera0_origin.yml のようになる
     bar->setNMaxValue(0);                      // 対象の数（N）のバーは出さない
-    bar->setMaxValues(180, 255, 255);
+    bar->setColorSpace(space);
+    bar->setMaxValues((space == BarColor::HSV) ? 180 : 255, 255, 255);
+    if (space == BarColor::BGR) bar->ch0_max = 255;   // BGR のときの、はじめの範囲（保存した値があれば、下で読み込まれる）
     // カメラごとのファイルがまだなく、カメラを分ける前のファイル（output/name.yml）があるときは、その値から始める
     const std::string own = "output/" + bar->name + ".yml", shared = "output/" + name + ".yml";
     if (!std::filesystem::exists(own) && std::filesystem::exists(shared)) std::filesystem::copy_file(shared, own);
@@ -915,6 +1103,13 @@ Trackbar& colorBar(const std::string& name, int camera) {
     bars[{camera, name}] = bar;
     panel->add(bar, name);
     return *bar;
+}
+
+void colorBarImage(int camera, const cv::Mat& image) {
+    ColorPanel* panel = colorPanelOf("color_camera" + std::to_string(camera), false);
+    if (!panel) return;
+    panel->imageGiven = true;
+    panel->setImage(image, cv::Mat());
 }
 
 void Trackbar::createTrackbar(int a, int b, int c) {
