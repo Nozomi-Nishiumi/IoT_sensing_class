@@ -15,6 +15,8 @@
   // 実行するコマンドの文（if で始まる長い 1 行）は、ターミナルに表示しない（"presentation" の "echo": false）。
   // 表示すると、コマンドの中の案内の文面が読めてしまい、エラーが起きたように見える。
   // 終わったあとの「Terminal will be reused by tasks, press any key to close it.」も、表示しない（"showReuseMessage": false）。
+  // Windows では、プログラムを起動する直前に、ターミナルの文字コードを UTF-8 に切り替える（[Console]::OutputEncoding）。
+  // ソースは UTF-8 で、プログラムは日本語を UTF-8 のまま出す。切り替えないと、ターミナルが Shift_JIS として読み、文字化けする。
   "version": "2.0.0",
   "tasks": [
     {
@@ -43,7 +45,7 @@
         "options": { "cwd": "${fileDirname}" }
       },
       "windows": {
-        "command": "$m = 'C:/msys64/ucrt64'; $env:PATH = $m + '/bin;' + $env:PATH; & '${fileDirname}/build/app.exe'",
+        "command": "$m = 'C:/msys64/ucrt64'; $env:PATH = $m + '/bin;' + $env:PATH; [Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${fileDirname}/build/app.exe'",
         "options": {
           "cwd": "${fileDirname}",
           "shell": { "executable": "powershell.exe" }

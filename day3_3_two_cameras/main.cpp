@@ -65,10 +65,14 @@
 //   day3_1_calibration と同じ設定（幅 640 x 高さ 480 を要求し、届いた画像を幅 640 画素にそろえる）にする。
 //   2 台の画像は、続けて 1 コマずつ受け取る。同時に写したものではないので、対象は、止めた状態で測る。
 //
-// 色のバー（使い方は、day3_2_pnp と同じ。2 台のカメラで、同じバーを使う）
+// 色のバー（動かし方は、day3_2_pnp と同じ。カメラごとに、別々に合わせる）
+//   カメラごとに、1 つのウィンドウ（「color_camera0」「color_camera1」）に、次のバーが縦に並ぶ。
 //   「origin」 : 原点のマーカーの色（手順 2）。
 //   「others」 : ほかの 3 個のマーカーの色（手順 2）。
 //   「target」 : 測る対象の色（手順 6）。
+//   「color_camera1」の上にある「copy camera0」の四角をクリックすると、チェックが入り、カメラ 0 のバーの値が、カメラ 1 にそのまま写される。
+//   チェックがある間は、カメラ 0 のバーを動かすたびに、カメラ 1 も同じ値になる（カメラ 1 のバーは、動かせない）。
+//   もう一度クリックすると、チェックが外れ、そのときの値から、カメラ 1 だけを動かせる。はじめは、チェックが入っていない。
 //
 // カメラの画像（「camera0」「camera1」ウィンドウ）
 //   手順 2 : 見つかったマーカーに、黄色の丸と番号（固定している間は、出ない）。
@@ -155,11 +159,11 @@ int main()
         //// 手順 2: カメラごとに、4 個のマーカー（原点 1 個と、ほかの 3 個）を色で追跡して、画像の上での位置 [画素] を求める。
         ////         方法は、day3_2_pnp の手順 2 と同じ。カメラを固定している間は、この手順の全体を行わない
         //// ---- 手順 2 ここから ----
-        // Trackbar& barOrigin = colorBar("origin");   // 原点のマーカーの色のバー（はじめて呼ばれたときに作られる）
-        // Trackbar& barOthers = colorBar("others");   // ほかの 3 個のマーカーの色のバー
         // vector<Point2f> imagePoints[2];             // マーカーの中心の、画像の上での位置（4 個そろったときだけ入れる）
         // if (!fixed) {                               // 固定している間は、マーカーを追跡しない
         //     for (int c = 0; c < 2; c++) {
+        //         Trackbar& barOrigin = colorBar("origin", c);   // c 番のカメラの、原点のマーカーの色のバー（はじめて呼ばれたときに作られる）
+        //         Trackbar& barOthers = colorBar("others", c);   // c 番のカメラの、ほかの 3 個のマーカーの色のバー
         //         Mat hsv, maskOrigin, maskOthers;
         //         cvtColor(image[c], hsv, COLOR_BGR2HSV);
         //         colorRange(hsv, maskOrigin,
@@ -238,9 +242,9 @@ int main()
 
         //// 手順 6: カメラごとに、対象を色で追跡し、カメラから対象へ向かう光線を、図に描く（day3_2_pnp の手順 6 と同じ）
         //// ---- 手順 6 ここから ----
-        // Trackbar& barTarget = colorBar("target");    // 対象の色のバー
         // Mat direction[2];                            // 光線の向き（世界座標。3 行 1 列）。求まらなかったカメラの分は、空のままになる
         // for (int c = 0; c < 2; c++) {
+        //     Trackbar& barTarget = colorBar("target", c);                  // c 番のカメラの、対象の色のバー
         //     Mat hsv, maskTarget;
         //     cvtColor(image[c], hsv, COLOR_BGR2HSV);                       // 手順 2 は、固定している間は行わないので、ここで、もう一度 HSV に直す
         //     colorRange(hsv, maskTarget,

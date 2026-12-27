@@ -7,7 +7,10 @@
 using namespace std;
 using namespace cv;
 
+class ColorPanel;   // カメラごとに、色のバーを 1 つのウィンドウにまとめたもの（colorBar(name, camera) が使う）
+
 class Trackbar {
+    friend class ColorPanel;
 public:
     // 識別子（必ず setIdentifiers() で設定）
     std::string camID   = "cam0";
@@ -119,6 +122,15 @@ void colorRange(Mat src, Mat &dst, int a, int b, int c, int d, int e, int f, boo
 // はじめて呼ばれたときに作り、2 回目からは同じものを返す。くり返しの中で、毎回呼んでよい。
 // パネルは、小さめ（0.7 倍）に表示する。バーの値は output/name.yml に保存され、次に起動したときも使われる。
 Trackbar& colorBar(const std::string& name);
+
+// カメラごとの、色の範囲を決めるバーを返す（2 台のカメラで、色の範囲を別々に決めたいときに使う）。
+// camera 番のカメラのバーは、"color_camera0" のような名前の 1 つのウィンドウに、呼ばれた順に、縦に並ぶ（それぞれの上に name が出る）。
+// はじめて呼ばれたときに作り、2 回目からは同じものを返す。くり返しの中で、毎回呼んでよい。
+// カメラ 1 以降のウィンドウの上には、「copy camera0」のチェックの欄がある（はじめは、チェックなし）。
+// クリックしてチェックを入れると、カメラ 0 のバーの値がそのまま写され、カメラ 0 のバーを動かすたびに、同じ値になる。
+// チェックがある間は、そのウィンドウのバーは動かせない。チェックを外すと、そのときの値から、別々に動かせる。
+// バーの値は output/camera0_name.yml のような名前で保存され、次に起動したときも使われる。
+Trackbar& colorBar(const std::string& name, int camera);
 
 // いまの日時を、「月日_時分秒」の形の文字列にして返す（例 : 12 月 10 日 15 時 30 分 45 秒なら "1210_153045"）
 std::string timeStamp();

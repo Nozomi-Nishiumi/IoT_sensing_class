@@ -774,6 +774,149 @@ Trackbar& colorBar(const std::string& name) {
     return *bar;
 }
 
+// ---- カメラごとに、色のバーを 1 つのウィンドウにまとめたもの ----
+// 上から、見出しの行（カメラの名前と、「copy camera0」のチェックの欄）、バー（名前の行と、H・S・V の 3 本）を、縦に並べる。
+namespace {
+const int HEAD_H  = 40;            // 見出しの行の高さ
+const int TITLE_H = 30;            // バーの名前の行の高さ
+const int BLOCK_H = TITLE_H + ROW_H * 3;   // バー 1 つ分の高さ（名前の行と、3 本のバー）
+const cv::Rect CHECK_BOX(150, 10, 20, 20); // チェックの欄の四角
+const cv::Rect CHECK_AREA(140, 0, 220, HEAD_H);   // クリックを受け付ける範囲（四角と、右の文字）
+}
+
+class ColorPanel {
+public:
+    std::string window;                 // ウィンドウの名前
+    std::string label;                  // 見出しに出すカメラの名前
+    std::vector<Trackbar*> bars;        // このウィンドウに並べるバー
+    std::vector<std::string> titles;    // バーの名前
+    ColorPanel* source = nullptr;       // 値を写すもと（カメラ 0 のウィンドウ）。カメラ 0 では nullptr
+    std::vector<ColorPanel*> followers; // このウィンドウの値を写すことがあるウィンドウ
+    bool copy = false;                  // チェックが入っていれば true
+    double zoom = 0.7;                  // 表示する倍率
+    int active = -1;                    // ドラッグ中のバーの番号。-1 はドラッグしていない
+
+    cv::Mat render() const {
+        cv::Mat img(HEAD_H + BLOCK_H * (int)bars.size(), PANEL_W, CV_8UC3, COL_BG);
+        drawText(img, label, 10, 27, COL_TEXT, 0.65);
+        if (source) {
+            cv::rectangle(img, CHECK_BOX, COL_TEXT, 1, cv::LINE_AA);
+            if (copy) {
+                cv::line(img, CHECK_BOX.tl() + cv::Point(4, 10), CHECK_BOX.tl() + cv::Point(9, 15), COL_SELECT, 2, cv::LINE_AA);
+                cv::line(img, CHECK_BOX.tl() + cv::Point(9, 15), CHECK_BOX.tl() + cv::Point(16, 4), COL_SELECT, 2, cv::LINE_AA);
+            }
+            drawText(img, "copy " + source->label, CHECK_BOX.x + 30, 26, COL_TEXT, 0.55);
+        }
+        for (int i = 0; i < (int)bars.size(); i++) {
+            int y0 = HEAD_H + BLOCK_H * i;
+            cv::line(img, cv::Point(0, y0), cv::Point(PANEL_W, y0), COL_TRACK, 1);
+            drawText(img, titles[i], 10, y0 + 22, COL_SELECT, 0.6);
+            cv::Mat area = img(cv::Rect(0, y0 + TITLE_H, PANEL_W, ROW_H * 3));
+            bars[i]->renderPanel().copyTo(area);
+            if (copy) area.convertTo(area, -1, 0.45, 18);   // 写している間は、動かせないので、うすく描く
+        }
+        return img;
+    }
+
+    void show() const {
+        if (bars.empty()) return;
+        cv::Mat img = render();
+        if (zoom != 1.0) cv::resize(img, img, cv::Size(), zoom, zoom, zoom < 1 ? cv::INTER_AREA : cv::INTER_LINEAR);
+        cv::imshow(window, img);
+    }
+
+    // 値を写すもとのウィンドウの、同じ名前のバーの値を写す
+    void copyFromSource() {
+        if (!source) return;
+        for (int i = 0; i < (int)bars.size(); i++) {
+            for (int j = 0; j < (int)source->bars.size(); j++) {
+                if (source->titles[j] != titles[i]) continue;
+                Trackbar& to = *bars[i];
+                const Trackbar& from = *source->bars[j];
+                to.ch0_min = from.ch0_min; to.ch0_max = from.ch0_max;
+                to.ch1_min = from.ch1_min; to.ch1_max = from.ch1_max;
+                to.ch2_min = from.ch2_min; to.ch2_max = from.ch2_max;
+                to.saveToFile();
+            }
+        }
+    }
+
+    void add(Trackbar* bar, const std::string& title) {
+        bars.push_back(bar);
+        titles.push_back(title);
+        if (copy) copyFromSource();
+        for (ColorPanel* f : followers) {
+            if (f->copy) { f->copyFromSource(); f->show(); }
+        }
+        show();
+        cv::setMouseCallback(window, onMouse, this);
+    }
+
+    void mouse(int event, int x, int y, int flags) {
+        if (source && event == cv::EVENT_LBUTTONDOWN && CHECK_AREA.contains(cv::Point(x, y))) {
+            copy = !copy;                 // チェックを入れる・外す
+            if (copy) copyFromSource();
+            active = -1;
+            show();
+            return;
+        }
+        if (copy) return;                 // 写している間は、バーを動かせない
+        if (event == cv::EVENT_LBUTTONDOWN) {
+            int i = (y - HEAD_H) / BLOCK_H;
+            int local = y - HEAD_H - BLOCK_H * i - TITLE_H;
+            active = (y >= HEAD_H && i < (int)bars.size() && local >= 0) ? i : -1;
+        }
+        if (active < 0) return;
+        int i = active;
+        if (event == cv::EVENT_LBUTTONUP || (event == cv::EVENT_MOUSEMOVE && !(flags & cv::EVENT_FLAG_LBUTTON))) active = -1;
+        if (!bars[i]->handleMouse(event, x, y - HEAD_H - BLOCK_H * i - TITLE_H, flags)) return;
+        bars[i]->saveToFile();            // 変更のたびに保存する
+        show();
+        for (ColorPanel* f : followers) {
+            if (f->copy) { f->copyFromSource(); f->show(); }
+        }
+    }
+
+    static void onMouse(int event, int x, int y, int flags, void* userdata) {
+        auto* self = static_cast<ColorPanel*>(userdata);
+        self->mouse(event, cvRound(x / self->zoom), cvRound(y / self->zoom), flags);   // もとの大きさでの位置に直す
+    }
+};
+
+Trackbar& colorBar(const std::string& name, int camera) {
+    static std::map<std::pair<int, std::string>, Trackbar*> bars;   // 作ったバー（プログラムが終わるまで使い続けるので、解放しない）
+    static std::map<int, ColorPanel*> panels;                       // カメラごとのウィンドウ
+    auto it = bars.find({camera, name});
+    if (it != bars.end()) return *it->second;
+
+    auto panelOf = [&](int c) {
+        auto found = panels.find(c);
+        if (found != panels.end()) return found->second;
+        ColorPanel* panel = new ColorPanel();
+        panel->label  = "camera" + std::to_string(c);
+        panel->window = "color_" + panel->label;
+        panels[c] = panel;
+        return panel;
+    };
+    ColorPanel* panel = panelOf(camera);
+    if (camera != 0 && !panel->source) {      // カメラ 0 以外には、カメラ 0 の値を写すチェックの欄を付ける
+        panel->source = panelOf(0);
+        panel->source->followers.push_back(panel);
+    }
+
+    Trackbar* bar = new Trackbar();
+    bar->setName(panel->label + "_" + name);   // 保存するファイルは output/camera0_origin.yml のようになる
+    bar->setNMaxValue(0);                      // 対象の数（N）のバーは出さない
+    bar->setMaxValues(180, 255, 255);
+    // カメラごとのファイルがまだなく、カメラを分ける前のファイル（output/name.yml）があるときは、その値から始める
+    const std::string own = "output/" + bar->name + ".yml", shared = "output/" + name + ".yml";
+    if (!std::filesystem::exists(own) && std::filesystem::exists(shared)) std::filesystem::copy_file(shared, own);
+    bar->loadparameters();
+    bars[{camera, name}] = bar;
+    panel->add(bar, name);
+    return *bar;
+}
+
 void Trackbar::createTrackbar(int a, int b, int c) {
     setMaxValues(a, b, c);
     setupTrackbars(); // 既に setIdentifiers() か setName() で name が決まっている前提

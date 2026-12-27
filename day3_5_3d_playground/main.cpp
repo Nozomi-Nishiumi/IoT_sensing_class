@@ -10,7 +10,7 @@
 // 用意するもの
 //   ・day3_3_two_cameras と同じもの（カメラ 2 台、シート、対象。カメラは、動かないように置く）。
 //   ・day3_1_calibration の結果（output/camera.yml。カメラ 1 の分があれば camera_2.yml）。
-//   ・day3_3_two_cameras で調整した色（output/origin.yml・others.yml・target.yml）。
+//   ・day3_3_two_cameras で調整した色（output の camera0_origin.yml・camera0_others.yml・camera0_target.yml と、camera1_ で始まる同じ 3 個）。
 //     このプログラムには、色のバーがない。色を調整し直すときは、day3_3_two_cameras を実行する。
 //
 // 使い方
@@ -93,7 +93,7 @@ mutex sharedMutex;                       // shared を使うときに掛ける�
 atomic<bool> fixRequest(false);          // Enter キーが押されたことを、measure() に伝える
 
 Mat K[2], dist[2];                       // カメラ行列と、ゆがみの係数
-Trackbar colorOrigin, colorOthers, colorTarget;   // 色の範囲（バーは出さない。値だけを使う）
+Trackbar colorOrigin[2], colorOthers[2], colorTarget[2];   // カメラごとの色の範囲（バーは出さない。値だけを使う）
 
 // ---- 視点（display() と、キー・マウスの関数が使う） ----
 int viewCamera = -1;                                                // −1 : 自由に動かせる視点、0・1 : そのカメラの視点（AR）。v キーで切りかえる
@@ -182,7 +182,7 @@ void measure()
             // マーカーを追跡して、PnP 法で、回転と平行移動を求める（固定している間は、行わない）
             if (!fixed) {
                 solved[c] = false;
-                Mat maskOrigin = maskOf(hsv, colorOrigin), maskOthers = maskOf(hsv, colorOthers);
+                Mat maskOrigin = maskOf(hsv, colorOrigin[c]), maskOthers = maskOf(hsv, colorOthers[c]);
                 vector<Point2f> markers = get_N_targetpoints(maskOrigin, 1);
                 vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);
                 markers.insert(markers.end(), others.begin(), others.end());
@@ -200,7 +200,7 @@ void measure()
             }
 
             // 対象を追跡して、光線の向きを求める
-            Mat maskTarget = maskOf(hsv, colorTarget);
+            Mat maskTarget = maskOf(hsv, colorTarget[c]);
             vector<Point2f> target = get_N_targetpoints(maskTarget, 1);
             if (target.size() == 1) circle(view, target[0], 12, {255, 0, 255}, 2);
             if (solved[c] && target.size() == 1) {
@@ -446,10 +446,14 @@ int main(int argc, char* argv[])
         dist[1] = dist[0].clone();
     }
 
-    // 色の範囲（day3_3_two_cameras で調整した値）を読み込む
-    bool loaded = loadColor(colorOrigin, "../day3_3_two_cameras/output/origin.yml");
-    loaded = loadColor(colorOthers, "../day3_3_two_cameras/output/others.yml") && loaded;
-    loaded = loadColor(colorTarget, "../day3_3_two_cameras/output/target.yml") && loaded;
+    // 色の範囲（day3_3_two_cameras で、カメラごとに調整した値）を読み込む
+    bool loaded = true;
+    for (int c = 0; c < 2; c++) {
+        string head = "../day3_3_two_cameras/output/camera" + to_string(c) + "_";
+        loaded = loadColor(colorOrigin[c], head + "origin.yml") && loaded;
+        loaded = loadColor(colorOthers[c], head + "others.yml") && loaded;
+        loaded = loadColor(colorTarget[c], head + "target.yml") && loaded;
+    }
     if (!loaded) return 1;
 
     // ESC キーで終了するとき、動いているスレッドが、片付け中のデータを使って異常終了するのを防ぐ
