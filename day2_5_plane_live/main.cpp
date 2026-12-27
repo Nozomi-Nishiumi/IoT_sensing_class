@@ -12,6 +12,7 @@
 //   手順 5 : マーカーを 1 コマごとに色で追跡して、行列を求め直す。カメラや板を動かしても、そのまま位置を測れる。
 //
 // 進め方
+//   （この版は、すべての手順を有効にし、空白を埋めてある。下の説明は、空白があったときの進め方である。空白だった所には、右に「← ____ に、…」の説明が残っている。）
 //   手順 2 〜 5 は、行の先頭に // を付けて、動かないようにしてある（コメントアウト）。
 //   有効にする方法 : 「ここから」の行から「ここまで」の行までを選び、Mac は ⌘ + /、Windows は Ctrl + / を押す。
 //                    もう一度押すと、もとに戻る。
@@ -77,13 +78,13 @@ int main()
     cap.set(CAP_PROP_FRAME_HEIGHT, 480);
     Size topSize(360, 360);   // 真上から見た画像の大きさ [画素]（day2_4 と同じ）
 
-    //// 手順 2: 透視変換の行列を求める（くり返しの前に、1 回だけ）。
-    ////         corners と topCorners は、day2_4 の手順 4 に書いた数値を写す
-    //// ---- 手順 2 ここから ----
-    // vector<Point2f> corners    = { ____ };   // ← ____ に、画像の上での、マーカーの中心 [画素] を 4 つ書く（原点から時計回り。day2_4 の手順 4 に書いた値を写す）
-    // vector<Point2f> topCorners = { ____ };   // ← ____ に、真上から見た画像（幅 360 x 高さ 360 画素）の 4 つの角を書く（corners と同じ順に）
-    // Mat H = getPerspectiveTransform(corners, topCorners);
-    //// ---- 手順 2 ここまで ----
+    // 手順 2: 透視変換の行列を求める（くり返しの前に、1 回だけ）。
+    //         corners と topCorners は、day2_4 の手順 4 に書いた数値を写す
+    // ---- 手順 2 ここから ----
+    vector<Point2f> corners    = { {285, 300}, {214, 123}, {416, 72}, {520, 225} };   // ← ____ に、画像の上での、マーカーの中心 [画素] を 4 つ書く（原点から時計回り。day2_4 の手順 4 に書いた値を写す）
+    vector<Point2f> topCorners = { {0, 0}, {360, 0}, {360, 360}, {0, 360} };   // ← ____ に、真上から見た画像（幅 360 x 高さ 360 画素）の 4 つの角を書く（corners と同じ順に）
+    Mat H = getPerspectiveTransform(corners, topCorners);
+    // ---- 手順 2 ここまで ----
 
     while (1) {
         // カメラから、画像を 1 コマ受け取り、幅 640 画素にそろえる（写真をそろえたのと同じ大きさ）
@@ -96,83 +97,83 @@ int main()
         resize(image, image, Size(640, 640 * image.rows / image.cols));
         Mat view = image.clone();   // カメラの画像に、結果を描き込むための写し
 
-        //// 手順 5: 4 個のマーカー（原点 1 個と、ほかの 3 個。色を変えておく）を追跡して、行列を求め直す。
-        ////         このコマの手順 3・4 ですぐに使えるよう、くり返しの最初に置いてある
-        //// ---- 手順 5 ここから ----
-        // Trackbar& barOrigin = colorBar("origin");   // 原点のマーカーの色のバー（はじめて呼ばれたときに作られる）
-        // Trackbar& barOthers = colorBar("others");   // ほかの 3 個のマーカーの色のバー
-        // Mat hsvImage, maskOrigin, maskOthers;
-        // cvtColor(image, hsvImage, COLOR_BGR2HSV);
-        // colorRange(hsvImage, maskOrigin,
-        //            barOrigin.ch0_min, barOrigin.ch0_max,
-        //            barOrigin.ch1_min, barOrigin.ch1_max,
-        //            barOrigin.ch2_min, barOrigin.ch2_max);
-        // colorRange(hsvImage, maskOthers,
-        //            barOthers.ch0_min, barOthers.ch0_max,
-        //            barOthers.ch1_min, barOthers.ch1_max,
-        //            barOthers.ch2_min, barOthers.ch2_max);
-        // vector<Point2f> markers = get_N_targetpoints(maskOrigin, 1);   // 原点のマーカー（面積が最大のもの 1 個）
-        // vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);   // ほかのマーカー（面積の大きい順に 3 個）
-        // markers.insert(markers.end(), others.begin(), others.end());   // 原点を先頭にして、1 つにまとめる
-        // for (int i = 0; i < (int)markers.size(); i++) {
-        //     circle(view, markers[i], 8, {0, 255, 255}, 2);             // 見つけたマーカーに、黄色の丸を付ける
-        // }
-        // if (markers.size() == 4) {
-        //     // マーカーの中心の、真上から見た画像での位置（手順 2 の topCorners。原点が先頭）を、共通の関数に渡せる形にする
-        //     vector<Point3f> topCorners3;
-        //     for (int i = 0; i < 4; i++) {
-        //         topCorners3.push_back(Point3f(topCorners[i].x, topCorners[i].y, 0));
-        //     }
-        //     // どのマーカーがどの位置にあたるかを決める（共通の関数。どちらも、原点から時計回りの順に並べて対応させる）
-        //     auto [markerPoints, matchedTop] = matchCorrespondingPoints(markers, topCorners3);
-        //     vector<Point2f> topPoints;
-        //     for (int i = 0; i < 4; i++) {
-        //         topPoints.push_back(Point2f(matchedTop[i].x, matchedTop[i].y));   // 真上から見た画像での位置
-        //         putText(view, to_string(i), markerPoints[i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, {0, 255, 255}, 2);
-        //     }
-        //     H = getPerspectiveTransform(markerPoints, topPoints);      // 行列を求め直す
-        // }
-        //// ---- 手順 5 ここまで ----
+        // 手順 5: 4 個のマーカー（原点 1 個と、ほかの 3 個。色を変えておく）を追跡して、行列を求め直す。
+        //         このコマの手順 3・4 ですぐに使えるよう、くり返しの最初に置いてある
+        // ---- 手順 5 ここから ----
+        Trackbar& barOrigin = colorBar("origin");   // 原点のマーカーの色のバー（はじめて呼ばれたときに作られる）
+        Trackbar& barOthers = colorBar("others");   // ほかの 3 個のマーカーの色のバー
+        Mat hsvImage, maskOrigin, maskOthers;
+        cvtColor(image, hsvImage, COLOR_BGR2HSV);
+        colorRange(hsvImage, maskOrigin,
+                   barOrigin.ch0_min, barOrigin.ch0_max,
+                   barOrigin.ch1_min, barOrigin.ch1_max,
+                   barOrigin.ch2_min, barOrigin.ch2_max);
+        colorRange(hsvImage, maskOthers,
+                   barOthers.ch0_min, barOthers.ch0_max,
+                   barOthers.ch1_min, barOthers.ch1_max,
+                   barOthers.ch2_min, barOthers.ch2_max);
+        vector<Point2f> markers = get_N_targetpoints(maskOrigin, 1);   // 原点のマーカー（面積が最大のもの 1 個）
+        vector<Point2f> others  = get_N_targetpoints(maskOthers, 3);   // ほかのマーカー（面積の大きい順に 3 個）
+        markers.insert(markers.end(), others.begin(), others.end());   // 原点を先頭にして、1 つにまとめる
+        for (int i = 0; i < (int)markers.size(); i++) {
+            circle(view, markers[i], 8, {0, 255, 255}, 2);             // 見つけたマーカーに、黄色の丸を付ける
+        }
+        if (markers.size() == 4) {
+            // マーカーの中心の、真上から見た画像での位置（手順 2 の topCorners。原点が先頭）を、共通の関数に渡せる形にする
+            vector<Point3f> topCorners3;
+            for (int i = 0; i < 4; i++) {
+                topCorners3.push_back(Point3f(topCorners[i].x, topCorners[i].y, 0));
+            }
+            // どのマーカーがどの位置にあたるかを決める（共通の関数。どちらも、原点から時計回りの順に並べて対応させる）
+            auto [markerPoints, matchedTop] = matchCorrespondingPoints(markers, topCorners3);
+            vector<Point2f> topPoints;
+            for (int i = 0; i < 4; i++) {
+                topPoints.push_back(Point2f(matchedTop[i].x, matchedTop[i].y));   // 真上から見た画像での位置
+                putText(view, to_string(i), markerPoints[i] + Point2f(10, -10), FONT_HERSHEY_SIMPLEX, 0.8, {0, 255, 255}, 2);
+            }
+            H = getPerspectiveTransform(markerPoints, topPoints);      // 行列を求め直す
+        }
+        // ---- 手順 5 ここまで ----
 
-        //// 手順 3: 1 コマごとに、真上から見た形に直し、その上で、色で対象を取り出して、実際の位置を表示する。
-        ////         真上から見た画像では、正方形の 1 辺（実際は 15 cm）が 360 画素になっている
-        //// ---- 手順 3 ここから ----
-        // Mat top;
-        // ____(image, top, ____, topSize);   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
-        // Mat hsvTop, maskTop;
-        // cvtColor(top, hsvTop, COLOR_BGR2HSV);
-        // colorRange(hsvTop, maskTop,
-        //            bar.ch0_min, bar.ch0_max,
-        //            bar.ch1_min, bar.ch1_max,
-        //            bar.ch2_min, bar.ch2_max);
-        // vector<Point2f> foundTop = get_N_targetpoints(maskTop, 1);   // 面積が最大の輪郭の重心（day2_1 の手順 4・5 をまとめた共通の関数）
-        // if (!foundTop.empty()) {
-        //     circle(top, foundTop[0], 6, {255, 255, 255}, -1);
-        //     putText(top, format("x=%.1f  y=%.1f", ____, ____),   // ← ____ に、foundTop[0] の横・縦の位置 [画素] を、cm に直す式を書く（1 cm が何画素にあたるかを、自分で計算する）
-        //             Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.8, {0, 0, 255}, 2);
-        // }
-        // resize(maskTop, maskTop, Size(), 0.5, 0.5);   // マスクは、縦・横を半分にして表示する
-        // imshow("mask", maskTop);
-        // imshow("top view", top);
-        //// ---- 手順 3 ここまで ----
+        // 手順 3: 1 コマごとに、真上から見た形に直し、その上で、色で対象を取り出して、実際の位置を表示する。
+        //         真上から見た画像では、正方形の 1 辺（実際は 15 cm）が 360 画素になっている
+        // ---- 手順 3 ここから ----
+        Mat top;
+        warpPerspective(image, top, H, topSize);   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
+        Mat hsvTop, maskTop;
+        cvtColor(top, hsvTop, COLOR_BGR2HSV);
+        colorRange(hsvTop, maskTop,
+                   bar.ch0_min, bar.ch0_max,
+                   bar.ch1_min, bar.ch1_max,
+                   bar.ch2_min, bar.ch2_max);
+        vector<Point2f> foundTop = get_N_targetpoints(maskTop, 1);   // 面積が最大の輪郭の重心（day2_1 の手順 4・5 をまとめた共通の関数）
+        if (!foundTop.empty()) {
+            circle(top, foundTop[0], 6, {255, 255, 255}, -1);
+            putText(top, format("x=%.1f  y=%.1f", foundTop[0].x / 24, foundTop[0].y / 24),   // ← ____ に、foundTop[0] の横・縦の位置 [画素] を、cm に直す式を書く（1 cm が何画素にあたるかを、自分で計算する）
+                    Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.8, {0, 0, 255}, 2);
+        }
+        resize(maskTop, maskTop, Size(), 0.5, 0.5);   // マスクは、縦・横を半分にして表示する
+        imshow("mask", maskTop);
+        imshow("top view", top);
+        // ---- 手順 3 ここまで ----
 
-        //// 手順 4: カメラの画像の上で、色で対象を取り出す。見つけた 1 点の位置だけを、行列で変換する（画像は変換しない）
-        //// ---- 手順 4 ここから ----
-        // Mat hsv, mask;
-        // cvtColor(image, hsv, COLOR_BGR2HSV);
-        // colorRange(hsv, mask,
-        //            bar.ch0_min, bar.ch0_max,
-        //            bar.ch1_min, bar.ch1_max,
-        //            bar.ch2_min, bar.ch2_max);
-        // vector<Point2f> found = get_N_targetpoints(mask, 1);   // カメラの画像での位置 [画素]
-        // if (!found.empty()) {
-        //     vector<Point2f> onTop;
-        //     ____;   // ← ____ に、found の位置を行列 H で変換して、onTop に入れる関数の呼び出しを書く
-        //     circle(view, found[0], 6, {255, 255, 255}, -1);
-        //     putText(view, format("x=%.1f  y=%.1f", ____, ____),   // ← ____ に、onTop[0] の横・縦の位置 [画素] を、cm に直す式を書く（手順 3 と同じ直し方）
-        //             Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.8, {0, 0, 255}, 2);
-        // }
-        //// ---- 手順 4 ここまで ----
+        // 手順 4: カメラの画像の上で、色で対象を取り出す。見つけた 1 点の位置だけを、行列で変換する（画像は変換しない）
+        // ---- 手順 4 ここから ----
+        Mat hsv, mask;
+        cvtColor(image, hsv, COLOR_BGR2HSV);
+        colorRange(hsv, mask,
+                   bar.ch0_min, bar.ch0_max,
+                   bar.ch1_min, bar.ch1_max,
+                   bar.ch2_min, bar.ch2_max);
+        vector<Point2f> found = get_N_targetpoints(mask, 1);   // カメラの画像での位置 [画素]
+        if (!found.empty()) {
+            vector<Point2f> onTop;
+            perspectiveTransform(found, onTop, H);   // ← ____ に、found の位置を行列 H で変換して、onTop に入れる関数の呼び出しを書く
+            circle(view, found[0], 6, {255, 255, 255}, -1);
+            putText(view, format("x=%.1f  y=%.1f", onTop[0].x / 24, onTop[0].y / 24),   // ← ____ に、onTop[0] の横・縦の位置 [画素] を、cm に直す式を書く（手順 3 と同じ直し方）
+                    Point(10, 30), FONT_HERSHEY_SIMPLEX, 0.8, {0, 0, 255}, 2);
+        }
+        // ---- 手順 4 ここまで ----
 
         imshow("camera", view);          // カメラの画像を表示する（ここは変えない）
         if (waitKey(1) == 27) break;     // ESC キーで終了

@@ -2,6 +2,7 @@
 // day2_1_color_image — 静止画から、色で対象を取り出す（2 日目 #3 実践 A）
 //
 // 進め方
+//   （この版は、すべての手順を有効にし、空白を埋めてある。下の説明は、空白があったときの進め方である。空白だった所には、右に「← ____ に、…」の説明が残っている。）
 //   手順 2 〜 5 は、行の先頭に // を付けて、動かないようにしてある（コメントアウト）。
 //   授業の進行に合わせて、手順を 1 つずつ有効にし、実行して結果を見る。
 //   有効にする方法 : 「ここから」の行から「ここまで」の行までを選び、Mac は ⌘ + /、Windows は Ctrl + / を押す。
@@ -51,62 +52,62 @@ int main()
     }
     cout << "画像の大きさ: 幅 " << image.cols << " x 高さ " << image.rows << " 画素" << endl;
 
-    //// 手順 2: HSV（色相・彩度・明度）に変換する。H・S・V の 3 枚に分け、横に並べて表示する
-    //// ---- 手順 2 ここから ----
-    // Mat hsv;
-    // cvtColor(image, hsv, ____);   // ← ____ に、「B・G・R から H・S・V へ」の変換の指定を書く
-    // vector<Mat> channels;
-    // split(hsv, channels);            // channels[0] = H、channels[1] = S、channels[2] = V
-    // Mat hsvView;
-    // hconcat(channels, hsvView);      // 左から H、S、V の順に並べる（値が大きい画素ほど白い）
-    // resize(hsvView, hsvView, Size(640, 153));
-    // imshow("H | S | V", hsvView);
-    //// ---- 手順 2 ここまで ----
+    // 手順 2: HSV（色相・彩度・明度）に変換する。H・S・V の 3 枚に分け、横に並べて表示する
+    // ---- 手順 2 ここから ----
+    Mat hsv;
+    cvtColor(image, hsv, COLOR_BGR2HSV);   // ← ____ に、「B・G・R から H・S・V へ」の変換の指定を書く
+    vector<Mat> channels;
+    split(hsv, channels);            // channels[0] = H、channels[1] = S、channels[2] = V
+    Mat hsvView;
+    hconcat(channels, hsvView);      // 左から H、S、V の順に並べる（値が大きい画素ほど白い）
+    resize(hsvView, hsvView, Size(640, 153));
+    imshow("H | S | V", hsvView);
+    // ---- 手順 2 ここまで ----
 
     while (1) {
         Mat view = image.clone();   // 結果を描き込むための画像（もとの画像の写し）
 
-        //// 手順 3: 範囲に入る画素を白、それ以外を黒にした画像（マスク）を作る
-        //// ---- 手順 3 ここから ----
-        // Mat mask;
-        // colorRange(hsv, mask,
-        //            bar.ch0_min, bar.ch0_max,
-        //            bar.ch1_min, bar.ch1_max,
-        //            bar.ch2_min, bar.ch2_max);
-        // Mat maskView;                               // 表示用に縮小したマスク（mask そのものは、手順 4 で使うので縮小しない）
-        // resize(mask, maskView, Size(502, 360));
-        // imshow("mask", maskView);
-        //// ---- 手順 3 ここまで ----
+        // 手順 3: 範囲に入る画素を白、それ以外を黒にした画像（マスク）を作る
+        // ---- 手順 3 ここから ----
+        Mat mask;
+        colorRange(hsv, mask,
+                   bar.ch0_min, bar.ch0_max,
+                   bar.ch1_min, bar.ch1_max,
+                   bar.ch2_min, bar.ch2_max);
+        Mat maskView;                               // 表示用に縮小したマスク（mask そのものは、手順 4 で使うので縮小しない）
+        resize(mask, maskView, Size(502, 360));
+        imshow("mask", maskView);
+        // ---- 手順 3 ここまで ----
 
-        //// 手順 4: 白いかたまりの輪郭を取り出し、面積が最大のものを選ぶ（小さなノイズは選ばれない）
-        //// ---- 手順 4 ここから ----
-        // vector<vector<Point>> contours;
-        // findContours(mask, contours, RETR_EXTERNAL, CHAIN_APPROX_SIMPLE);
-        // int largest = -1;
-        // double maxArea = 0;
-        // for (int i = 0; i < (int)contours.size(); i++) {
-        //     double area = contourArea(contours[i]);
-        //     if (area > maxArea) {
-        //         maxArea = area;
-        //         largest = i;
-        //     }
-        // }
-        // drawContours(view, contours, -1, {255, 0, 0}, 2);        // すべての輪郭を青い線で描く
-        // drawContours(view, contours, largest, {0, 255, 0}, 3);   // 面積が最大の輪郭を緑の線で描く
-        //// ---- 手順 4 ここまで ----
+        // 手順 4: 白いかたまりの輪郭を取り出し、面積が最大のものを選ぶ（小さなノイズは選ばれない）
+        // ---- 手順 4 ここから ----
+        vector<vector<Point>> contours;
+        findContours(mask, contours, RETR_EXTERNAL, CHAIN_APPROX_SIMPLE);
+        int largest = -1;
+        double maxArea = 0;
+        for (int i = 0; i < (int)contours.size(); i++) {
+            double area = contourArea(contours[i]);
+            if (area > maxArea) {
+                maxArea = area;
+                largest = i;
+            }
+        }
+        drawContours(view, contours, -1, {255, 0, 0}, 2);        // すべての輪郭を青い線で描く
+        drawContours(view, contours, largest, {0, 255, 0}, 3);   // 面積が最大の輪郭を緑の線で描く
+        // ---- 手順 4 ここまで ----
 
-        //// 手順 5: 選んだ輪郭の重心（m10 / m00, m01 / m00）を求める。m00 は面積にあたる
-        //// ---- 手順 5 ここから ----
-        // if (maxArea >= MIN_AREA) {
-        //     Moments m = moments(contours[largest]);
-        //     Point2d center(____, ____);   // ← ____ に、重心の横の位置の式と、縦の位置の式を書く（m.m00・m.m10・m.m01 を使う）
-        //     circle(view, center, 20, {255, 255, 255}, -1);
-        //     putText(view, format("area=%d  center=(%d, %d)", (int)maxArea, cvRound(center.x), cvRound(center.y)),
-        //             Point(20, 50), FONT_HERSHEY_SIMPLEX, 1.4, {0, 0, 0}, 3);
-        // } else {
-        //     putText(view, "NOT FOUND", Point(20, 50), FONT_HERSHEY_SIMPLEX, 1.4, {0, 0, 255}, 3);
-        // }
-        //// ---- 手順 5 ここまで ----
+        // 手順 5: 選んだ輪郭の重心（m10 / m00, m01 / m00）を求める。m00 は面積にあたる
+        // ---- 手順 5 ここから ----
+        if (maxArea >= MIN_AREA) {
+            Moments m = moments(contours[largest]);
+            Point2d center(m.m10 / m.m00, m.m01 / m.m00);   // ← ____ に、重心の横の位置の式と、縦の位置の式を書く（m.m00・m.m10・m.m01 を使う）
+            circle(view, center, 20, {255, 255, 255}, -1);
+            putText(view, format("area=%d  center=(%d, %d)", (int)maxArea, cvRound(center.x), cvRound(center.y)),
+                    Point(20, 50), FONT_HERSHEY_SIMPLEX, 1.4, {0, 0, 0}, 3);
+        } else {
+            putText(view, "NOT FOUND", Point(20, 50), FONT_HERSHEY_SIMPLEX, 1.4, {0, 0, 255}, 3);
+        }
+        // ---- 手順 5 ここまで ----
 
         resize(view, view, Size(502, 360));   // 表示用に縮小する（幅 502 x 高さ 360 画素）
         imshow("window", view);               // 結果を表示する（ここは変えない）

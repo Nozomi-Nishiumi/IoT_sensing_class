@@ -6,6 +6,7 @@
 // 斜めから見た平面を、真上から見た形に直すことができる。
 //
 // 進め方
+//   （この版は、すべての手順を有効にし、空白を埋めてある。下の説明は、空白があったときの進め方である。空白だった所には、右に「← ____ に、…」の説明が残っている。）
 //   手順 2〜4 は、行の先頭に // を付けて、動かないようにしてある（コメントアウト）。
 //   有効にする方法 : 「ここから」の行から「ここまで」の行までを選び、Mac は ⌘ + /、Windows は Ctrl + / を押す。
 //                    もう一度押すと、もとに戻る。
@@ -49,43 +50,43 @@ int main()
     imshow("image", image);
     showCursorPosition("image", image);   // ツール : カーソルの位置を表示する
 
-    //// 手順 2: 透視変換。4 点（印の 0・1・2・3）の移動先を決める
-    //// ---- 手順 2 ここから ----
-    // vector<Point2f> from4 = { {170, 80}, {470, 80}, {470, 280}, {170, 280} };   // もとの位置（印の 0・1・2・3）
-    // vector<Point2f> to4   = { {220, 80}, {420, 80}, {470, 280}, {170, 280} };   // 移動先。ここを書き換える
-    // Mat P = ____;   // ← ____ に、from4 と to4 から、透視変換の行列（3 行 3 列）を求める関数の呼び出しを書く
-    // printMatrix("透視変換の行列", P);                                           // 行列の中身を、ターミナルに表示する
-    // Mat perspective;
-    // ____(image, perspective, ____, image.size());   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
-    // imshow("perspective", perspective);
-    // showCursorPosition("perspective", perspective);
-    //// ---- 手順 2 ここまで ----
+    // 手順 2: 透視変換。4 点（印の 0・1・2・3）の移動先を決める
+    // ---- 手順 2 ここから ----
+    vector<Point2f> from4 = { {170, 80}, {470, 80}, {470, 280}, {170, 280} };   // もとの位置（印の 0・1・2・3）
+    vector<Point2f> to4   = { {220, 80}, {420, 80}, {470, 280}, {170, 280} };   // 移動先。ここを書き換える
+    Mat P = getPerspectiveTransform(from4, to4);   // ← ____ に、from4 と to4 から、透視変換の行列（3 行 3 列）を求める関数の呼び出しを書く
+    printMatrix("透視変換の行列", P);                                           // 行列の中身を、ターミナルに表示する
+    Mat perspective;
+    warpPerspective(image, perspective, P, image.size());   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
+    imshow("perspective", perspective);
+    showCursorPosition("perspective", perspective);
+    // ---- 手順 2 ここまで ----
 
-    //// 手順 3: 自分で保存した写真（day2_2 の手順 5）を読み込んで、表示する。
-    ////         写真は、IoT_sensing_class の中の captured_images フォルダにある（名前は、上の説明の「画像」を見る）。
-    ////         表示された写真の上にカーソルを置いて、正方形の 4 つの角の位置を調べる（左上の角から、時計回りに）
-    //// ---- 手順 3 ここから ----
-    // Mat oblique = imread("../captured_images/____");   // ← ____ に、写真の名前を書く（例 : 1210_153045.png）
-    // if (oblique.empty()) {
-    //     cout << "写真を読み込めません。captured_images フォルダの中の、写真の名前を確かめてください。" << endl;
-    //     return 1;
-    // }
-    // imshow("oblique", oblique);
-    // showCursorPosition("oblique", oblique);
-    //// ---- 手順 3 ここまで ----
+    // 手順 3: 自分で保存した写真（day2_2 の手順 5）を読み込んで、表示する。
+    //         写真は、IoT_sensing_class の中の captured_images フォルダにある（名前は、上の説明の「画像」を見る）。
+    //         表示された写真の上にカーソルを置いて、正方形の 4 つの角の位置を調べる（左上の角から、時計回りに）
+    // ---- 手順 3 ここから ----
+    Mat oblique = imread("../captured_images/____");   // ← ____ に、写真の名前を書く（例 : 1210_153045.png）
+    if (oblique.empty()) {
+        cout << "写真を読み込めません。captured_images フォルダの中の、写真の名前を確かめてください。" << endl;
+        return 1;
+    }
+    imshow("oblique", oblique);
+    showCursorPosition("oblique", oblique);
+    // ---- 手順 3 ここまで ----
 
-    //// 手順 4: 写真を、真上から見た画像に直す。
-    ////         正方形（15 cm x 15 cm）の 4 つの角を、幅 360 x 高さ 360 画素の画像の 4 つの角へ移す。
-    ////         360 は、きりのよい値を選んだだけである。縦と横の比が、実際の形（正方形）と同じであればよい
-    //// ---- 手順 4 ここから ----
-    // vector<Point2f> corners    = { ____ };   // ← ____ に、手順 3 で調べた 4 つの角を書く。{横, 縦} を 4 つ、コンマで区切る（左上の角から、時計回りに）
-    // vector<Point2f> topCorners = { ____ };   // ← ____ に、真上から見た画像（幅 360 x 高さ 360 画素）の 4 つの角を書く（corners と同じ順に）
-    // Mat H = ____;   // ← ____ に、corners と topCorners から、透視変換の行列を求める関数の呼び出しを書く（手順 2 と同じ関数）
-    // Mat top;
-    // ____(oblique, top, ____, Size(360, 360));   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
-    // imshow("top view", top);
-    // showCursorPosition("top view", top);
-    //// ---- 手順 4 ここまで ----
+    // 手順 4: 写真を、真上から見た画像に直す。
+    //         正方形（15 cm x 15 cm）の 4 つの角を、幅 360 x 高さ 360 画素の画像の 4 つの角へ移す。
+    //         360 は、きりのよい値を選んだだけである。縦と横の比が、実際の形（正方形）と同じであればよい
+    // ---- 手順 4 ここから ----
+    vector<Point2f> corners    = { {190, 110}, {470, 120}, {585, 320}, {65, 335} };   // ← ____ に、手順 3 で調べた 4 つの角を書く。{横, 縦} を 4 つ、コンマで区切る（左上の角から、時計回りに）
+    vector<Point2f> topCorners = { {0, 0}, {360, 0}, {360, 360}, {0, 360} };   // ← ____ に、真上から見た画像（幅 360 x 高さ 360 画素）の 4 つの角を書く（corners と同じ順に）
+    Mat H = getPerspectiveTransform(corners, topCorners);   // ← ____ に、corners と topCorners から、透視変換の行列を求める関数の呼び出しを書く（手順 2 と同じ関数）
+    Mat top;
+    warpPerspective(oblique, top, H, Size(360, 360));   // ← ____ に、画像全体を変換する関数の名前と、透視変換の行列を書く
+    imshow("top view", top);
+    showCursorPosition("top view", top);
+    // ---- 手順 4 ここまで ----
 
     waitKey(0);   // キーが押されるまで待つ
     return 0;
