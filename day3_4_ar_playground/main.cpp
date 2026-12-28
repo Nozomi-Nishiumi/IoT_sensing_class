@@ -15,25 +15,25 @@
 // 使い方
 //   1. 実行すると、3D 表示のウィンドウが開く。左上に、カメラの画像が出る。文字（状態や、キーの案内）は、左下に出る。
 //   2. マーカーが 4 個見つかると（画像に黄色の丸が 4 個付く）、3D 表示に、カメラ（紫の四角すい）が出る。
-//   3. ArUco マーカーを写すと、その上に、CG が出る（ID 0 : レゴの人形、ID 1 : サンタ、ID 2 : トナカイとそり）。
+//   3. ArUco マーカーを写すと、その上に、CG が出る（ID 0 : サンタ、ID 1 : トナカイとそり、ID 2 : レゴの人形）。
 //      マーカーを動かしたり、回したり、傾けたりすると、CG も一緒に動いて、同じ向きになる。
+//      色で追跡している対象（day3_2_pnp の手順 6）の位置にも、レゴの人形が出る。
 //   4. v キーで、カメラの視点に切りかえる。カメラの映像の上に、CG が重なる（AR）。
 //   5. Enter キーで、カメラを固定する。固定したあとは、シートのマーカーが、手や ArUco マーカーで隠れてもよい。
 //      もう一度 Enter キーを押すと、解除される。解除している間は、1 コマごとに、カメラの位置と向きを求め直すので、
 //      マーカーが 4 個とも写っていれば、カメラを手で動かしても、表示が付いてくる。
 //
-// 操作（3D 表示のウィンドウを選んで行う。f のほかは、day3_5_3d_playground と同じ）
+// 操作（3D 表示のウィンドウを選んで行う。day3_5_3d_playground と共通）
 //   マウスの左ボタンを押したまま動かす : 視点を回す        矢印キー : 視点を回す
 //   z / x   : 近づく / 離れる（マウスのホイールでもよい）
 //   1       : 手前の斜め上から見る（はじめの視点）    2 : 真上から    3 : 正面から    4 : 横から
 //   v       : 視点の切りかえ（自由に動かせる視点 ⇔ カメラの視点）
 //   Enter   : カメラの固定と解除
-//   f       : 色で追跡している対象の位置にも、レゴの人形を出す / 出さない
 //   ESC     : 終了
 //
 // CG
 //   aruco_model_of_id の数を変えると、その ID の ArUco マーカーに出る CG が変わる（0 : レゴの人形、1 : 壁、2 : サンタ、3 : トナカイとそり）。
-//   f キーを押すと、色で追跡している対象（day3_2_pnp の手順 6 と同じ）の位置にも、レゴの人形が出る。
+//   色で追跡している対象（day3_2_pnp の手順 6 と同じ）の位置にも、レゴの人形が出る。
 //   1 台のカメラでは、対象が、光線の上のどこにあるかは分からない。そこで、「対象は、面（z = 0）の上にある」と考えて、
 //   光線が面に当たる所に、人形を立てる。対象を面から持ち上げると、人形は、対象の真下からずれる。
 //   ArUco マーカーは、4 つの角の位置が分かっているので、1 台のカメラでも、位置と向きの両方が求まる。
@@ -75,7 +75,7 @@ namespace {
 
 // ---- ArUco マーカー ----
 const int ARUCO_MAX_ID = 3;                          // 使うマーカーの ID は、0 から ARUCO_MAX_ID − 1 まで
-const int aruco_model_of_id[ARUCO_MAX_ID] = {0, 2, 3};   // マーカーの ID ごとの、出す CG の番号（0 : レゴの人形、1 : 壁、2 : サンタ、3 : トナカイとそり）
+const int aruco_model_of_id[ARUCO_MAX_ID] = {2, 3, 0};   // マーカーの ID ごとの、出す CG の番号（0 : レゴの人形、1 : 壁、2 : サンタ、3 : トナカイとそり）
 const double aruco_marker_size = 3.0;                // マーカーの黒い枠の、1 辺の長さ [cm]
 const int ARUCO_MISS_LIMIT = 8;                      // マーカーを見失っても、この回数までは、直前の位置に CG を出し続ける（ちらつきを防ぐ）
 struct ArucoPose {
@@ -109,7 +109,6 @@ int viewCamera = -1;                                                // −1 : �
 double viewAzimuth = -100, viewElevation = 35, viewDistance = 105;   // 自由な視点の、見る向き [度] と、注目する点からの距離 [cm]
 int mouseX = 0, mouseY = 0;                                         // マウスを押している間の、直前の位置
 GLuint cameraTexture[2];                                            // テクスチャ（[0] はカメラの画像、[1] は AR の背景）
-bool showTargetFigure = false;                                      // 色で追跡している対象の位置にも、人形を出すか（f キー）
 
 // ほかの演習で保存した色の範囲（バーの値）を読み込む
 bool loadColor(Trackbar& bar, const string& path)
@@ -294,8 +293,8 @@ void drawScene(const Result& r, bool cameraView)
         glPopMatrix();
     }
 
-    // 色で追跡している対象 : 光線が、面（z = 0）に当たる所に、人形を出す（f キーで、出す / 出さない）
-    if (showTargetFigure && r.solved && !r.direction.empty()) {
+    // 色で追跡している対象 : 光線が、面（z = 0）に当たる所に、人形を出す
+    if (r.solved && !r.direction.empty()) {
         double z = r.position.at<double>(2), dz = r.direction.at<double>(2);
         if (dz < 0 && z > 0) {
             Mat onFloor = r.position + r.direction * (-z / dz);
@@ -318,7 +317,7 @@ void drawOverlay(const Result& r)
     // 文字は、下の行から順に書く
     double y = 14;
     glColor3d(0.6, 0.6, 0.6);
-    drawText2D(12, y, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   f: figure on target   ESC: quit");
+    drawText2D(12, y, "drag / arrows: rotate   z x: zoom   1 2 3 4: views   v: camera view   Enter: fix   ESC: quit");
     y += 26;
     glColor3d(1, 1, 0);
     string found;
@@ -380,7 +379,6 @@ void keyboard(unsigned char key, int, int)
     if (key == '3') setView(-90, 0, 110);          // 正面から（右が x、上が z）
     if (key == '4') setView(0, 0, 110);            // 横から（右が y、上が z）
     if (key == 'v') viewCamera = (viewCamera < 0) ? 0 : -1;   // 視点の切りかえ（自由に動かせる視点 ⇔ カメラの視点）
-    if (key == 'f') showTargetFigure = !showTargetFigure;
 }
 
 void specialKey(int key, int, int)
