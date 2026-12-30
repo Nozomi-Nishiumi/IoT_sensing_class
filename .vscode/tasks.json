@@ -7,6 +7,11 @@
   //
   // ビルドの前に、このプロジェクトで動いたままのプログラム（各フォルダの build/app）を終了させる。
   // 前のプログラムが残っていると、カメラを 2 つのプログラムが取り合い、あとから起動したほうは映像が真っ黒で、とても遅くなる。
+  // ただし、day3_6_ で始まるフォルダをビルドするときは、ほかの day3_6_ のフォルダのプログラムを、終了させない
+  // （day3_6_iot_cam と day3_6_iot_viewer を、同時に動かすため）。同じフォルダのプログラムは、終了させる（動いている実行ファイルは、上書きできないため）。
+  // ほかのフォルダ（day3_5 まで）をビルドするときは、これまでどおり、すべて終了させる。
+  // 「run」は、2 つまで同時に動かせる（"runOptions" の "instanceLimit": 2）。VS Code は、ふつうは 1 つしか動かさず、
+  // 2 つ目を起動すると、1 つ目を終了させてしまう。
   //
   // Mac と Windows で中身を書き分けている（"osx" / "windows"）。OpenCV 5（Homebrew / MSYS2 の現行版）を前提にする。
   // Windows のコマンドには二重引用符を使わない（VS Code から PowerShell に渡すときに取り除かれ、構文エラーになる）。
@@ -24,10 +29,10 @@
       "type": "shell",
       "presentation": { "echo": false, "showReuseMessage": false },
       "osx": {
-        "command": "if [ ! -f \"${fileDirname}/main.cpp\" ]; then echo '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1; fi; pkill -f \"^$PWD/[^/]*/build/app\\$\" >/dev/null 2>&1 && sleep 0.3; mkdir -p \"${fileDirname}/build\" && clang++ \"${fileDirname}\"/*.cpp common_functions/*.cpp -std=c++17 -g -O0 -DGL_SILENCE_DEPRECATION -Icommon_functions -I. -I/opt/homebrew/opt/opencv/include/opencv5 -I/opt/X11/include -L/opt/homebrew/opt/opencv/lib -L/opt/X11/lib -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio -lopencv_highgui -lopencv_geometry -lopencv_calib -lopencv_features -lopencv_objdetect -framework OpenGL -framework GLUT -o \"${fileDirname}/build/app\""
+        "command": "if [ ! -f \"${fileDirname}/main.cpp\" ]; then echo '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1; fi; me=$(basename \"${fileDirname}\"); stopped=0; for pid in $(pgrep -f \"^$PWD/[^/]*/build/app\\$\"); do other=$(basename \"$(dirname \"$(dirname \"$(ps -o command= -p $pid)\")\")\"); case \"$me/$other\" in day3_6_*/day3_6_*) [ \"$other\" = \"$me\" ] || continue;; esac; kill $pid 2>/dev/null && stopped=1; done; [ $stopped = 1 ] && sleep 0.3; mkdir -p \"${fileDirname}/build\" && clang++ \"${fileDirname}\"/*.cpp common_functions/*.cpp -std=c++17 -g -O0 -DGL_SILENCE_DEPRECATION -Icommon_functions -I. -I/opt/homebrew/opt/opencv/include/opencv5 -I/opt/X11/include -L/opt/homebrew/opt/opencv/lib -L/opt/X11/lib -lopencv_core -lopencv_imgproc -lopencv_imgcodecs -lopencv_videoio -lopencv_highgui -lopencv_geometry -lopencv_calib -lopencv_features -lopencv_objdetect -framework OpenGL -framework GLUT -o \"${fileDirname}/build/app\""
       },
       "windows": {
-        "command": "if (!(Test-Path '${fileDirname}/main.cpp')) { Write-Output '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1 }; $old = Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($PWD.Path + '\\', 'OrdinalIgnoreCase') }; if ($old) { $old | Stop-Process -Force -ErrorAction SilentlyContinue; $old | Wait-Process -Timeout 3 -ErrorAction SilentlyContinue }; if (!(Test-Path 'C:/msys64/ucrt64/include/opencv5')) { Write-Output 'UCRT64 の OpenCV が入っていません。構築手順の PART 02 を実行してください'; exit 1 }; $m = 'C:/msys64/ucrt64'; $env:PATH = $m + '/bin;' + $env:PATH; New-Item -ItemType Directory -Force -Path '${fileDirname}/build' | Out-Null; & ($m + '/bin/g++.exe') '-std=c++17' '-g' '-O0' ('-I' + $m + '/include') ('-I' + $m + '/include/opencv5') '-I./common_functions' '-I.' (Get-ChildItem '${fileDirname}/*.cpp').FullName (Get-ChildItem 'common_functions/*.cpp').FullName ('-L' + $m + '/lib') '-lopencv_core' '-lopencv_imgproc' '-lopencv_imgcodecs' '-lopencv_videoio' '-lopencv_highgui' '-lopencv_geometry' '-lopencv_calib' '-lopencv_features' '-lopencv_objdetect' '-lglew32' '-lfreeglut' '-lopengl32' '-lglu32' '-lws2_32' '-mconsole' '-o' '${fileDirname}/build/app.exe'",
+        "command": "if (!(Test-Path '${fileDirname}/main.cpp')) { Write-Output '演習のフォルダ（例: day1_setup_check）の main.cpp を開いてから実行してください'; exit 1 }; $old = Get-Process app -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($PWD.Path + '\\', 'OrdinalIgnoreCase') -and (((Split-Path '${fileDirname}/main.cpp' | Split-Path -Leaf) -notlike 'day3_6_*') -or ((Split-Path (Split-Path $_.Path)) -eq (Split-Path '${fileDirname}/main.cpp')) -or ($_.Path -notlike '*\\day3_6_*\\build\\app.exe')) }; if ($old) { $old | Stop-Process -Force -ErrorAction SilentlyContinue; $old | Wait-Process -Timeout 3 -ErrorAction SilentlyContinue }; if (!(Test-Path 'C:/msys64/ucrt64/include/opencv5')) { Write-Output 'UCRT64 の OpenCV が入っていません。構築手順の PART 02 を実行してください'; exit 1 }; $m = 'C:/msys64/ucrt64'; $env:PATH = $m + '/bin;' + $env:PATH; New-Item -ItemType Directory -Force -Path '${fileDirname}/build' | Out-Null; & ($m + '/bin/g++.exe') '-std=c++17' '-g' '-O0' ('-I' + $m + '/include') ('-I' + $m + '/include/opencv5') '-I./common_functions' '-I.' (Get-ChildItem '${fileDirname}/*.cpp').FullName (Get-ChildItem 'common_functions/*.cpp').FullName ('-L' + $m + '/lib') '-lopencv_core' '-lopencv_imgproc' '-lopencv_imgcodecs' '-lopencv_videoio' '-lopencv_highgui' '-lopencv_geometry' '-lopencv_calib' '-lopencv_features' '-lopencv_objdetect' '-lglew32' '-lfreeglut' '-lopengl32' '-lglu32' '-lws2_32' '-mconsole' '-o' '${fileDirname}/build/app.exe'",
         "options": {
           "shell": { "executable": "powershell.exe" }
         }
@@ -39,6 +44,7 @@
       "label": "run",
       "type": "shell",
       "presentation": { "echo": false, "showReuseMessage": false },
+      "runOptions": { "instanceLimit": 2 },
       "dependsOn": "build",
       "osx": {
         "command": "\"${fileDirname}/build/app\"",
