@@ -16,8 +16,10 @@
 //   ・全員の PC を、同じ Wi-Fi につなぐ。
 //
 // 使い方
-//   1. cam_name に、自分のカメラの名前を書く（ほかの人と、ちがう名前にする。アルファベットと数字。空のままなら、PC の名前が使われる）。
-//   2. 実行して、色のバー（origin・others・target）を合わせる。はじめの値は、day3_2_pnp で合わせた値である。
+//   1. 実行すると、はじめての時だけ、ターミナルで、カメラの名前を聞かれる。「TERMINAL」タブをクリックしてから、名前を打ち込んで Enter キーを押す
+//      （ほかの人と、ちがう名前にする。アルファベットと数字で、16 文字まで。何も打たずに Enter キーを押すと、PC の名前になる）。
+//      名前は output/cam_name.txt に保存され、次からは聞かれない。変えるときは、このファイルを消すか、中身を書きかえる。
+//   2. 色のバー（origin・others・target）を合わせる。はじめの値は、day3_2_pnp で合わせた値である。
 //   3. マーカーが 4 個見つかると、格子と軸がシートに重なり、カメラの位置が出る。ここから、結果が送られる。
 //   4. 格子と軸がシートにぴったり重なったら、画像のウィンドウを選んで Enter キーを押し、カメラを固定する。
 //      固定している間は、マーカーの追跡と PnP を行わず、そのときの値を使い続ける。対象や手がマーカーを隠してもよい。
@@ -38,6 +40,7 @@
 // もとにしたもの: day3_2_pnp（計測）と、day3_3_two_cameras（カメラの固定）
 // ============================================================
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <vector>
 #include "OpenCV_functions.hpp"
@@ -48,11 +51,48 @@
 using namespace std;
 using namespace cv;
 
-const string cam_name = "";              // カメラの名前（空のままなら、PC の名前が使われる）
 const vector<string> send_to = {};       // 送り先の IP アドレス（例 : {"192.168.1.23"}）。空のままでも、同じ Wi-Fi の全員には送られる
+
+// カメラの名前を決める。output/cam_name.txt に保存してあれば、それを使う。なければ、ターミナルで聞いて、保存する。
+// 名前を main.cpp ではなくファイルに置くのは、main.cpp を書きかえると、次の git pull が止まるためである（output フォルダは、git pull の対象にならない）
+string readCamName()
+{
+    // 名前に使えるのは、アルファベット・数字・_・- だけ（通信では、空白で区切って送るため）。ほかの文字は取り除き、16 文字までにする
+    auto clean = [](const string& text) {
+        string name;
+        for (char c : text) {
+            if (isalnum((unsigned char)c) || c == '_' || c == '-') name += c;
+        }
+        return name.substr(0, 16);
+    };
+    const string path = "output/cam_name.txt";
+    string name;
+    ifstream in(path);
+    if (in) getline(in, name);
+    name = clean(name);
+    if (!name.empty()) return name;
+
+    string pc = clean(hostName());
+    if (pc.empty()) pc = "pc";
+    cout << "カメラの名前を打ち込んで、Enter キーを押してください（アルファベットと数字。何も打たずに Enter キーを押すと「" << pc << "」になります）: " << flush;
+    string typed;
+    bool answered = (bool)getline(cin, typed);       // 入力を受け取れなかったとき（ターミナルから実行していないときなど）は、保存せずに、PC の名前を使う
+    name = clean(typed);
+    if (name.empty()) name = pc;
+    if (answered) {
+        ofstream out(path);
+        out << name << endl;
+    }
+    return name;
+}
 
 int main()
 {
+    // 手順 0: カメラの名前を決める（はじめての時だけ、ターミナルで聞かれる）
+    filesystem::create_directories("output");
+    string camName = readCamName();
+    cout << "カメラの名前: " << camName << "（変えるときは、output/cam_name.txt を消すか、書きかえる）" << endl;
+
     // 手順 1: カメラに接続する（かっこの中が、カメラの番号）。較正の結果（カメラ行列 K と、ゆがみの係数）を読み込む
     VideoCapture cap(0);
     if (!cap.isOpened()) {
@@ -73,7 +113,6 @@ int main()
     }
 
     // 色のバーの、はじめの値 : このフォルダにまだ保存した値がなければ、day3_2_pnp で合わせた値を写して使う
-    filesystem::create_directories("output");
     for (string bar : {"origin", "others", "target"}) {
         string own = "output/" + bar + ".yml", from = "../day3_2_pnp/output/" + bar + ".yml";
         if (!filesystem::exists(own) && filesystem::exists(from)) filesystem::copy_file(from, own);
@@ -87,8 +126,7 @@ int main()
     }
     for (const string& ip : send_to) link.addDestination(ip);
     CamMessage message;                                        // 送るもの（1 コマごとに、中身を書きかえて送る）
-    message.name = cam_name.empty() ? hostName() : cam_name;
-    cout << "カメラの名前: " << message.name << endl;
+    message.name = camName;
 
     vector<Point3f> objectPoints = { {0, 0, 0}, {0, 15, 0}, {15, 15, 0}, {15, 0, 0} };   // マーカーの中心の、世界座標での位置 [cm]
     Mat rvec, tvec;        // 回転と平行移動（カメラを固定している間は、同じ値を使い続けるので、くり返しの前に用意する）
