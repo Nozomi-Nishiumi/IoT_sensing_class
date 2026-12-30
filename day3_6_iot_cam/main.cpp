@@ -16,9 +16,9 @@
 //   ・全員の PC を、同じ Wi-Fi につなぐ。
 //
 // 使い方
-//   1. 実行すると、はじめての時だけ、ターミナルで、カメラの名前を聞かれる。「TERMINAL」タブをクリックしてから、名前を打ち込んで Enter キーを押す
-//      （ほかの人と、ちがう名前にする。アルファベットと数字で、16 文字まで。何も打たずに Enter キーを押すと、PC の名前になる）。
-//      名前は output/cam_name.txt に保存され、次からは聞かれない。変えるときは、このファイルを消すか、中身を書きかえる。
+//   1. 実行すると、すぐに始まる。カメラの名前は、はじめは PC の名前で、前に名前を変えたことがあれば、その名前である。
+//      名前を変えるときは、「TERMINAL」タブをクリックしてから、新しい名前を打ち込んで Enter キーを押す（動かしたままでよい。何度でも変えられる）。
+//      ほかの人と、ちがう名前にする。アルファベットと数字で、16 文字まで。名前は output/cam_name.txt に保存され、次からも使われる。
 //   2. 色のバー（origin・others・target）を合わせる。はじめの値は、day3_2_pnp で合わせた値である。
 //   3. マーカーが 4 個見つかると、格子と軸がシートに重なり、カメラの位置が出る。ここから、結果が送られる。
 //   4. 格子と軸がシートにぴったり重なったら、画像のウィンドウを選んで Enter キーを押し、カメラを固定する。
@@ -42,6 +42,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <mutex>
+#include <thread>
 #include <vector>
 #include "OpenCV_functions.hpp"
 #include "iot_net.hpp"
@@ -53,45 +55,65 @@ using namespace cv;
 
 const vector<string> send_to = {};       // 送り先の IP アドレス（例 : {"192.168.1.23"}）。空のままでも、同じ Wi-Fi の全員には送られる
 
-// カメラの名前を決める。output/cam_name.txt に保存してあれば、それを使う。なければ、ターミナルで聞いて、保存する。
-// 名前を main.cpp ではなくファイルに置くのは、main.cpp を書きかえると、次の git pull が止まるためである（output フォルダは、git pull の対象にならない）
-string readCamName()
-{
-    // 名前に使えるのは、アルファベット・数字・_・- だけ（通信では、空白で区切って送るため）。ほかの文字は取り除き、16 文字までにする
-    auto clean = [](const string& text) {
-        string name;
-        for (char c : text) {
-            if (isalnum((unsigned char)c) || c == '_' || c == '-') name += c;
-        }
-        return name.substr(0, 16);
-    };
-    const string path = "output/cam_name.txt";
-    string name;
-    ifstream in(path);
-    if (in) getline(in, name);
-    name = clean(name);
-    if (!name.empty()) return name;
+// カメラの名前
+//   output/cam_name.txt に保存してあれば、それを使う。なければ、PC の名前を使う。どちらでも、すぐに計測を始める。
+//   計測している間も、ターミナルに新しい名前を打ち込んで Enter キーを押せば、名前が変わり、ファイルに保存される。
+//   名前を main.cpp ではなくファイルに置くのは、main.cpp を書きかえると、次の git pull が止まるためである（output フォルダは、git pull の対象にならない）
+const string cam_name_file = "output/cam_name.txt";
+string camName;          // いまの名前
+mutex camNameMutex;      // camName を、2 つのスレッド（計測と、名前の入力）が同時に読み書きしないための、かぎ
 
-    string pc = clean(hostName());
-    if (pc.empty()) pc = "pc";
-    cout << "カメラの名前を打ち込んで、Enter キーを押してください（アルファベットと数字。何も打たずに Enter キーを押すと「" << pc << "」になります）: " << flush;
-    string typed;
-    bool answered = (bool)getline(cin, typed);       // 入力を受け取れなかったとき（ターミナルから実行していないときなど）は、保存せずに、PC の名前を使う
-    name = clean(typed);
-    if (name.empty()) name = pc;
-    if (answered) {
-        ofstream out(path);
-        out << name << endl;
+// 名前に使えるのは、アルファベット・数字・_・- だけ（通信では、空白で区切って送るため）。ほかの文字は取り除き、16 文字までにする
+string cleanName(const string& text)
+{
+    string name;
+    for (char c : text) {
+        if (isalnum((unsigned char)c) || c == '_' || c == '-') name += c;
     }
+    return name.substr(0, 16);
+}
+
+// はじめの名前（保存した名前か、PC の名前）
+string firstCamName()
+{
+    string name;
+    ifstream in(cam_name_file);
+    if (in) getline(in, name);
+    name = cleanName(name);
+    if (name.empty()) name = cleanName(hostName());
+    if (name.empty()) name = "pc";
     return name;
+}
+
+// ターミナルの入力を待ち続け、1 行打ち込まれるたびに、名前を変えて保存する（別のスレッドで動く）。
+// 入力を待っている間は、眠っているので、計測を遅くしない
+void readNewNames()
+{
+    string typed;
+    while (getline(cin, typed)) {
+        string name = cleanName(typed);
+        if (name.empty()) {
+            cout << "名前に使えるのは、アルファベット・数字・_・- です。もう一度、打ち込んでください。" << endl;
+            continue;
+        }
+        {
+            lock_guard<mutex> lock(camNameMutex);
+            camName = name;
+        }
+        ofstream out(cam_name_file);
+        out << name << endl;
+        cout << "カメラの名前を「" << name << "」に変えました（" << cam_name_file << " に保存しました）。" << endl;
+    }
 }
 
 int main()
 {
-    // 手順 0: カメラの名前を決める（はじめての時だけ、ターミナルで聞かれる）
+    // 手順 0: カメラの名前を決めて、名前の入力を待つスレッドを動かす
     filesystem::create_directories("output");
-    string camName = readCamName();
-    cout << "カメラの名前: " << camName << "（変えるときは、output/cam_name.txt を消すか、書きかえる）" << endl;
+    camName = firstCamName();
+    cout << "カメラの名前: " << camName << endl;
+    cout << "名前を変えるときは、このターミナルをクリックして、新しい名前（アルファベットと数字、16 文字まで）を打ち込み、Enter キーを押してください。" << endl;
+    thread(readNewNames).detach();   // detach : 終わるのを待たない（ESC キーで、入力を待ったままでも、終了できる）
 
     // 手順 1: カメラに接続する（かっこの中が、カメラの番号）。較正の結果（カメラ行列 K と、ゆがみの係数）を読み込む
     VideoCapture cap(0);
@@ -126,7 +148,6 @@ int main()
     }
     for (const string& ip : send_to) link.addDestination(ip);
     CamMessage message;                                        // 送るもの（1 コマごとに、中身を書きかえて送る）
-    message.name = camName;
 
     vector<Point3f> objectPoints = { {0, 0, 0}, {0, 15, 0}, {15, 15, 0}, {15, 0, 0} };   // マーカーの中心の、世界座標での位置 [cm]
     Mat rvec, tvec;        // 回転と平行移動（カメラを固定している間は、同じ値を使い続けるので、くり返しの前に用意する）
@@ -194,6 +215,10 @@ int main()
 
         // 手順 6: 結果を、送るもの（message）に書き入れて、送る。
         //         ここまでに求めた、カメラの位置（position）と光線の向き（direction）が、この PC から出ていく情報のすべてである
+        {
+            lock_guard<mutex> lock(camNameMutex);   // 名前は、ターミナルで変えられることがあるので、1 コマごとに、いまの名前を入れる
+            message.name = camName;
+        }
         message.count++;
         message.solved = solved;
         message.hasRay = !direction.empty();
